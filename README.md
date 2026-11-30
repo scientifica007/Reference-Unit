@@ -3,7 +3,7 @@
 > **أنت الآن في الفرع البحثي RRT — التسامي العلائقي وتوافق المرجعيات البنائية.**  
 > هذا الفرع متخصص في تغير التصنيف العددي عند الترجمة بين المرجعيات وحدود توافقها، وليس استئنافًا للمسار الرئيسي أو RANW.  
 > **ابدأ هنا:** [الميثاق والاختصاص](research/relative-transcendence/CHARTER.md) · [التوثيق الرياضي](research/relative-transcendence/README.md) · [بطاقة الاستئناف لأي باحث أو ذكاء اصطناعي](research/relative-transcendence/HANDOFF.md).  
-> آخر دراسة RRT-09: [الرتبة والحامل المزدوج والتكافؤ](research/relative-transcendence/RRT_09_RANK_AND_EQUIVALENCE.md)، بعد [RRT-08](research/relative-transcendence/RRT_08_FINITE_TEST_OBSTRUCTION.md). [البرنامج المعتمد](research/relative-transcendence/PROGRAM.md). الأسبقية والتحقق الصوري غير محسومين؛ التالي RRT-10.
+> آخر دراسة RRT-10: [القبول الداخلي بالذاكرة المنتهية ودعم المقدار](research/relative-transcendence/RRT_10_INTERNAL_ACCEPTANCE.md). [البرنامج المعتمد](research/relative-transcendence/PROGRAM.md) اكتمل بحثيًا إلى RRT-10؛ الأسبقية والتحقق الصوري غير محسومين. التالي المقترح وقفة تدقيق وتركيب، دون دراسة RRT-11 معتمدة.
 
 <div dir="rtl">
 
