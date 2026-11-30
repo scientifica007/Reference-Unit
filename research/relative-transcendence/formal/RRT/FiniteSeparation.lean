@@ -696,7 +696,7 @@ section QuantitativePencil
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
 /-- Polynomial matrix pencil over the rationals. -/
-def pencilPolynomial (A B : Matrix ι ι ℚ) : Matrix ι ι (Polynomial ℚ) :=
+noncomputable def pencilPolynomial (A B : Matrix ι ι ℚ) : Matrix ι ι (Polynomial ℚ) :=
   Matrix.of fun i j => Polynomial.C (A i j) + Polynomial.X * Polynomial.C (B i j)
 
 theorem pencilPolynomial_eval_det (A B : Matrix ι ι ℚ) (q : ℚ) :
@@ -710,6 +710,7 @@ theorem pencilPolynomial_eval_det (A B : Matrix ι ι ℚ) (q : ℚ) :
   simp [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
   exact mul_comm (B i j) q
 
+omit [Fintype ι] [DecidableEq ι] in
 theorem pencilPolynomial_entry_degree (A B : Matrix ι ι ℚ) (i j : ι) :
     ((pencilPolynomial A B) i j).natDegree ≤ 1 := by
   change (Polynomial.C (A i j) + Polynomial.X * Polynomial.C (B i j)).natDegree ≤ 1
