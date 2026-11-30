@@ -50,6 +50,11 @@ jobs:
               "RRT.polynomial_nonzero_away_from_zero",
               "RRT.pencil_nonsingular_specialization",
               "RRT.zero_column_pencil_rank_step",
+              "RRT.rank_step_of_independent_replacement",
+              "RRT.rank_increases_of_kernel_escape",
+              "RRT.compression_of_maximal_rank",
+              "RRT.exists_maximal_rank",
+              "RRT.exists_injective_of_effective_bound",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()

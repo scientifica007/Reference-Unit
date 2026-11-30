@@ -254,6 +254,158 @@ theorem zero_column_pencil_rank_step {n : Type*}
 
 end MatrixPencil
 
+section AbstractRank
+
+variable {W B : Type*}
+  [AddCommGroup W] [Module ℚ W] [FiniteDimensional ℚ W]
+  [AddCommGroup B] [Module ℚ B]
+
+/-- Transfer the square-minor rank step to linear maps into an arbitrary vector space. -/
+theorem rank_step_of_independent_replacement {ι : Type*}
+    [Fintype ι] [DecidableEq ι]
+    (F G : W →ₗ[ℚ] B) (x : ι → W) (j : ι)
+    (hz : F (x j) = 0)
+    (hi : LinearIndependent ℚ (fun k => if k = j then G (x k) else F (x k))) :
+    ∃ q : ℚ, q ≠ 0 ∧ Fintype.card ι ≤
+      finrank ℚ (LinearMap.range (F + q • G)) := by
+  classical
+  let y : ι → B := fun k => if k = j then G (x k) else F (x k)
+  let L := Fintype.linearCombination ℚ y
+  have hinj : Function.Injective L :=
+    linearIndependent_iff_injective_fintypeLinearCombination.mp hi
+  obtain ⟨coord, hleft⟩ := L.exists_leftInverse_of_injective
+    (LinearMap.ker_eq_bot.mpr hinj)
+  have hcoord (k : ι) : coord (y k) = Pi.single k (1 : ℚ) := by
+    have h := DFunLike.congr_fun hleft (Pi.single k (1 : ℚ))
+    simpa only [L, LinearMap.comp_apply, Fintype.linearCombination_apply_single,
+      one_smul, LinearMap.id_apply] using h
+  let A : Matrix ι ι ℚ := Matrix.of fun i k => coord (F (x k)) i
+  let C : Matrix ι ι ℚ := Matrix.of fun i k => coord (G (x k)) i
+  have hA0 (i : ι) : A i j = 0 := by
+    change coord (F (x j)) i = 0
+    rw [hz, map_zero]
+    rfl
+  have hreplace : (Matrix.of fun i k => if k = j then C i k else A i k) =
+      (1 : Matrix ι ι ℚ) := by
+    ext i k
+    change (if k = j then coord (G (x k)) i else coord (F (x k)) i) = _
+    have hh := congrFun (hcoord k) i
+    by_cases hk : k = j
+    · simp only [y, if_pos hk] at hh ⊢
+      rw [hh]
+      by_cases hki : i = k <;> simp [Pi.single_apply, Matrix.one_apply, hki]
+    · simp only [y, if_neg hk] at hh ⊢
+      rw [hh]
+      by_cases hki : i = k <;> simp [Pi.single_apply, Matrix.one_apply, hki]
+  have hdet : (Matrix.of fun i k => if k = j then C i k else A i k).det ≠ 0 := by
+    rw [hreplace, Matrix.det_one]
+    exact one_ne_zero
+  obtain ⟨q, hq, hqdet⟩ := zero_column_pencil_rank_step A C j hA0 hdet
+  have hcols : LinearIndependent ℚ (A + q • C).col :=
+    Matrix.linearIndependent_cols_iff_isUnit.mpr
+      (Matrix.isUnit_iff_isUnit_det.mpr (isUnit_iff_ne_zero.mpr hqdet))
+  have heq : (A + q • C).col = coord ∘ (fun k => (F + q • G) (x k)) := by
+    funext k i
+    change (A + q • C) i k = coord ((F + q • G) (x k)) i
+    simp [A, C, Matrix.add_apply, Matrix.smul_apply, LinearMap.add_apply,
+      LinearMap.smul_apply, map_add, map_smul, Pi.add_apply, Pi.smul_apply] <;> ring
+  rw [heq] at hcols
+  have hli : LinearIndependent ℚ (fun k => (F + q • G) (x k)) :=
+    LinearIndependent.of_comp coord hcols
+  have hspan : Submodule.span ℚ (Set.range (fun k => (F + q • G) (x k))) ≤
+      LinearMap.range (F + q • G) := by
+    apply Submodule.span_le.mpr
+    rintro z ⟨k, rfl⟩
+    exact ⟨x k, rfl⟩
+  have hb := Submodule.finrank_mono hspan
+  rw [finrank_span_eq_card hli] at hb
+  exact ⟨q, hq, hb⟩
+
+/-- If G sends a vector in the kernel of F outside the range of F,
+some rational pencil member has strictly larger range dimension. -/
+theorem rank_increases_of_kernel_escape
+    (F G : W →ₗ[ℚ] B) (w : W) (hw : w ∈ LinearMap.ker F)
+    (he : G w ∉ LinearMap.range F) :
+    ∃ q : ℚ, q ≠ 0 ∧ finrank ℚ (LinearMap.range F) <
+      finrank ℚ (LinearMap.range (F + q • G)) := by
+  classical
+  let r := finrank ℚ (LinearMap.range F)
+  let b := Module.finBasis ℚ (LinearMap.range F)
+  have hex (i : Fin r) : ∃ u : W, F u = (b i : B) := (b i).property
+  choose pre hpre using hex
+  let x : Fin r ⊕ Unit → W := Sum.elim pre (fun _ => w)
+  let j : Fin r ⊕ Unit := Sum.inr ()
+  have hquot : LinearIndependent ℚ
+      (Submodule.Quotient.mk (p := LinearMap.range F) ∘ (fun _ : Unit => G w)) := by
+    apply (linearIndependent_unique_iff _).mpr
+    change Submodule.Quotient.mk (p := LinearMap.range F) (G w) ≠ 0
+    intro h
+    exact he (Submodule.Quotient.mk_eq_zero.mp h)
+  have hb := b.linearIndependent.sumElim_of_quotient (fun _ : Unit => G w) hquot
+  have hy : (fun k => if k = j then G (x k) else F (x k)) =
+      Sum.elim (fun i : Fin r => (b i : B)) (fun _ : Unit => G w) := by
+    funext k
+    cases k with
+    | inl i => simp [x, j, hpre]
+    | inr u =>
+      cases u
+      simp [x, j]
+  have hli : LinearIndependent ℚ (fun k => if k = j then G (x k) else F (x k)) := by
+    rw [hy]
+    exact hb
+  have hz : F (x j) = 0 := by
+    change F w = 0
+    exact hw
+  obtain ⟨q, hq, hr⟩ := rank_step_of_independent_replacement F G x j hz hli
+  have hc : Fintype.card (Fin r ⊕ Unit) = r + 1 := by simp
+  rw [hc] at hr
+  exact ⟨q, hq, by change r < _; omega⟩
+
+variable {P : Type*} [AddCommGroup P] [Module ℚ P]
+
+/-- Maximal rank implies the compression property, with no finiteness
+assumption on the ambient output space. -/
+theorem compression_of_maximal_rank
+    (T : P →ₗ[ℚ] W →ₗ[ℚ] B) (u : P)
+    (hmax : ∀ v : P, finrank ℚ (LinearMap.range (T v)) ≤
+      finrank ℚ (LinearMap.range (T u))) :
+    ∀ w : W, w ∈ LinearMap.ker (T u) →
+      ∀ v : P, T v w ∈ LinearMap.range (T u) := by
+  intro w hw v
+  by_contra he
+  obtain ⟨q, _, hraise⟩ := rank_increases_of_kernel_escape (T u) (T v) w hw he
+  have h := hmax (u + q • v)
+  rw [map_add, map_smul] at h
+  omega
+
+/-- Finite dimension of the domain bounds ranks and guarantees an attained maximum. -/
+theorem exists_maximal_rank (T : P →ₗ[ℚ] W →ₗ[ℚ] B) :
+    ∃ u : P, ∀ v : P, finrank ℚ (LinearMap.range (T v)) ≤
+      finrank ℚ (LinearMap.range (T u)) := by
+  classical
+  let pred : ℕ → Prop := fun k => ∃ u : P, finrank ℚ (LinearMap.range (T u)) = k
+  have hbound (v : P) : finrank ℚ (LinearMap.range (T v)) ≤ finrank ℚ W := by
+    have h := LinearMap.finrank_range_add_finrank_ker (T v)
+    omega
+  have hpred : pred (finrank ℚ (LinearMap.range (T (0 : P)))) := ⟨0, rfl⟩
+  obtain ⟨u, hu⟩ := Nat.findGreatest_spec (P := pred) (hbound 0) hpred
+  refine ⟨u, fun v => ?_⟩
+  rw [hu]
+  exact Nat.le_findGreatest (P := pred) (hbound v) ⟨v, rfl⟩
+
+/-- Full abstract separation theorem under the evaluation-kernel bound.
+Compression is derived, not assumed. -/
+theorem exists_injective_of_effective_bound [FiniteDimensional ℚ P]
+    (T : P →ₗ[ℚ] W →ₗ[ℚ] B) (k : ℕ)
+    (hdim : finrank ℚ W + k ≤ finrank ℚ P)
+    (hker : ∀ w : W, w ≠ 0 → finrank ℚ (LinearMap.ker (T.flip w)) ≤ k) :
+    ∃ u : P, Function.Injective (T u) := by
+  obtain ⟨u, hu⟩ := exists_maximal_rank T
+  exact ⟨u, injective_of_effective_bound_and_compression T u k hdim hker
+    (compression_of_maximal_rank T u hu)⟩
+
+end AbstractRank
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -266,3 +418,8 @@ end RRT
 #print axioms RRT.polynomial_nonzero_away_from_zero
 #print axioms RRT.pencil_nonsingular_specialization
 #print axioms RRT.zero_column_pencil_rank_step
+#print axioms RRT.rank_step_of_independent_replacement
+#print axioms RRT.rank_increases_of_kernel_escape
+#print axioms RRT.compression_of_maximal_rank
+#print axioms RRT.exists_maximal_rank
+#print axioms RRT.exists_injective_of_effective_bound
