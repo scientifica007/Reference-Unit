@@ -47,6 +47,9 @@ jobs:
               "RRT.candidate_count",
               "RRT.no_three_compatible",
               "RRT.two_candidates_one_direction",
+              "RRT.polynomial_nonzero_away_from_zero",
+              "RRT.pencil_nonsingular_specialization",
+              "RRT.zero_column_pencil_rank_step",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()

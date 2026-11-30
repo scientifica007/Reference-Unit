@@ -167,6 +167,92 @@ theorem two_candidates_one_direction (hSix : SixExponentials)
     exact no_three_compatible hSix (w / lam) lam mu nu hs hi hlam hmu hnu ha hsmu hsnu
   · exact Or.inl hm
 
+section MatrixPencil
+
+/-- A nonzero rational polynomial has a nonzero rational evaluation
+at a nonzero input. -/
+theorem polynomial_nonzero_away_from_zero
+    (p : Polynomial ℚ) (hp : p ≠ 0) :
+    ∃ q : ℚ, q ≠ 0 ∧ p.eval q ≠ 0 := by
+  classical
+  let f : Fin (p.natDegree + 1) → ℚ := fun i => ((i.val + 1 : ℕ) : ℚ)
+  have hf : Function.Injective f := by
+    intro i j h
+    apply Fin.ext
+    change ((i.val + 1 : ℕ) : ℚ) = ((j.val + 1 : ℕ) : ℚ) at h
+    have hh : i.val + 1 = j.val + 1 := by exact_mod_cast h
+    omega
+  have hn : ∀ i, f i ≠ 0 := by
+    intro i
+    dsimp [f]
+    positivity
+  by_cases h : ∃ q : ℚ, q ≠ 0 ∧ p.eval q ≠ 0
+  · exact h
+  · exfalso
+    apply hp
+    refine Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero p hf ?_ ?_
+    · intro i
+      by_cases he : p.eval (f i) = 0
+      · exact he
+      · exact False.elim (h ⟨f i, hn i, he⟩)
+    · simp
+
+/-- A matrix pencil with an invertible constant term has a nonsingular
+specialization at some nonzero rational parameter. -/
+theorem pencil_nonsingular_specialization {n : Type*}
+    [Fintype n] [DecidableEq n] (A B : Matrix n n ℚ)
+    (hA : A.det ≠ 0) :
+    ∃ q : ℚ, q ≠ 0 ∧ (A + q • B).det ≠ 0 := by
+  let M : Matrix n n (Polynomial ℚ) :=
+    Matrix.of fun i j => Polynomial.C (A i j) +
+      Polynomial.X * Polynomial.C (B i j)
+  let p := M.det
+  have he (q : ℚ) : p.eval q = (A + q • B).det := by
+    change (Polynomial.evalRingHom q) M.det = _
+    rw [RingHom.map_det]
+    apply congrArg Matrix.det
+    ext i j
+    change Polynomial.eval q (Polynomial.C (A i j) +
+      Polynomial.X * Polynomial.C (B i j)) = _
+    simp [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+  have hp : p ≠ 0 := by
+    intro hz
+    have hh := he 0
+    rw [hz] at hh
+    exact hA (by simpa using hh.symm)
+  obtain ⟨q, hq, hpq⟩ := polynomial_nonzero_away_from_zero p hp
+  exact ⟨q, hq, by rwa [← he q]⟩
+
+/-- Core of the rank-raising minor argument: if A has a zero column,
+but replacing it by the corresponding column of B makes a nonsingular
+matrix, then a nonzero rational specialization of A + q B is nonsingular. -/
+theorem zero_column_pencil_rank_step {n : Type*}
+    [Fintype n] [DecidableEq n] (A B : Matrix n n ℚ) (j : n)
+    (hz : ∀ i, A i j = 0)
+    (hreplace : (Matrix.of fun i k => if k = j then B i k else A i k).det ≠ 0) :
+    ∃ q : ℚ, q ≠ 0 ∧ (A + q • B).det ≠ 0 := by
+  let C : Matrix n n ℚ := Matrix.of fun i k => if k = j then B i k else A i k
+  let D : Matrix n n ℚ := Matrix.of fun i k => if k = j then 0 else B i k
+  have hC : C.det ≠ 0 := hreplace
+  obtain ⟨q, hq, hdet⟩ := pencil_nonsingular_specialization C D hC
+  let v : n → ℚ := fun k => if k = j then q else 1
+  have hscaled : (Matrix.of fun i k => v k * (C + q • D) i k) =
+      A + q • B := by
+    ext i k
+    by_cases hk : k = j
+    · subst k
+      simp [C, D, v, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, hz]
+    · simp [C, D, v, hk, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+  have hv : (∏ k, v k) ≠ 0 := by
+    apply Finset.prod_ne_zero_iff.mpr
+    intro k _
+    by_cases hk : k = j <;> simp [v, hk, hq]
+  refine ⟨q, hq, ?_⟩
+  rw [← hscaled, Matrix.det_mul_row]
+  exact mul_ne_zero hv hdet
+
+end MatrixPencil
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -176,3 +262,6 @@ end RRT
 #print axioms RRT.candidate_count
 #print axioms RRT.no_three_compatible
 #print axioms RRT.two_candidates_one_direction
+#print axioms RRT.polynomial_nonzero_away_from_zero
+#print axioms RRT.pencil_nonsingular_specialization
+#print axioms RRT.zero_column_pencil_rank_step
