@@ -86,6 +86,10 @@ jobs:
               "RRT.exists_exact_effective_parameter_space",
               "RRT.effective_parameters_distinct_mod_bridge",
               "RRT.exists_quadratic_candidate_finset",
+              "RRT.logAlg_irrational_multiplier_transcendental",
+              "RRT.separator_nonrational",
+              "RRT.exists_real_quadratic_candidate_finset",
+              "RRT.exists_transcendental_quadratic_candidate_finset",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()

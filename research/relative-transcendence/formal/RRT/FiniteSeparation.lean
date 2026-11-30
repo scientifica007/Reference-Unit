@@ -1312,6 +1312,152 @@ theorem exists_quadratic_candidate_finset (hSix : SixExponentials)
 
 end EffectiveParameterSpace
 
+section RealTranscendentalCandidates
+
+/-- Gelfond--Schneider in its all-logarithms formulation: the base
+exp z is nonzero automatically and must differ from one.
+This is a proposition supplied as a theorem argument, not an axiom. -/
+def GelfondSchneider : Prop :=
+  ∀ z t : ℂ, z ∈ LogAlg → Complex.exp z ≠ 1 →
+    IsAlgebraic ℚ t → (∀ q : ℚ, t ≠ (q : ℂ)) → t * z ∉ LogAlg
+
+/-- If a nonzero algebraic logarithm and its irrational multiple are
+both algebraic logarithms, Gelfond--Schneider excludes algebraicity
+of the multiplier. The exp z = 1 case uses the logarithm π i of -1. -/
+theorem logAlg_irrational_multiplier_transcendental (hGS : GelfondSchneider)
+    (lam t : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (htlam : t * lam ∈ LogAlg) (hirr : ∀ q : ℚ, t ≠ (q : ℂ)) :
+    Transcendental ℚ t := by
+  intro htalg
+  by_cases he : Complex.exp lam = 1
+  · obtain ⟨n, hn⟩ := Complex.exp_eq_one_iff.mp he
+    have hn0 : n ≠ 0 := by
+      intro h
+      apply hlam0
+      rw [hn, h]
+      simp
+    let z : ℂ := (Real.pi : ℂ) * Complex.I
+    have hzexp : Complex.exp z = -1 := Complex.exp_pi_mul_I
+    have hz : z ∈ LogAlg := by
+      change IsAlgebraic ℚ (Complex.exp z)
+      rw [hzexp]
+      have hone : IsAlgebraic ℚ (1 : ℂ) := isAlgebraic_one
+      exact hone.neg
+    have hz1 : Complex.exp z ≠ 1 := by
+      rw [hzexp]
+      norm_num
+    let q : ℚ := 2 * (n : ℚ)
+    have hq : q ≠ 0 := by
+      dsimp [q]
+      exact mul_ne_zero (by norm_num) (Int.cast_ne_zero.mpr hn0)
+    have hmul : q • (t * z) = t * lam := by
+      change (q : ℂ) * (t * z) = t * lam
+      rw [hn]
+      dsimp [q, z]
+      push_cast
+      ring
+    have htz : t * z ∈ LogAlg := by
+      apply (logAlg_nonzero_smul_iff q hq (t * z)).mp
+      rw [hmul]
+      exact htlam
+    exact hGS z t hz hz1 htalg hirr htz
+  · exact hGS lam t hlam he htalg hirr htlam
+
+/-- Rejecting every nonzero vector of a nontrivial logarithmic testing
+space excludes rational multipliers. -/
+theorem separator_nonrational (W : Submodule ℚ ℂ)
+    (hW : W ≤ logAlgSubmodule) (hne : ∃ w : W, w ≠ 0)
+    (t : ℂ) (hr : ∀ w : W, w ≠ 0 → t * (w : ℂ) ∉ LogAlg) :
+    ∀ q : ℚ, t ≠ (q : ℂ) := by
+  intro q hq
+  obtain ⟨w, hw⟩ := hne
+  apply hr w hw
+  rw [hq]
+  exact logAlg_rat_smul q (w : ℂ) (hW w.property)
+
+/-- The general finite family transported to the real multiplier line.
+It retains its exact cardinality and distinctness modulo the rationals.
+All its members are accepted at the bridge, and at least one separates. -/
+theorem exists_real_quadratic_candidate_finset (hSix : SixExponentials)
+    (lam : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ P] [FiniteDimensional ℚ W]
+    (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
+    (hWnot : lam ∉ W) (hd : 1 ≤ finrank ℚ W)
+    (hdim : finrank ℚ W + 2 ≤ finrank ℚ ↥(P ⊔ (ℚ ∙ lam) : Submodule ℚ ℂ))
+    (hreal : ∀ u : P, ∃ t : ℝ, (u : ℂ) / lam = (t : ℂ)) :
+    ∃ R : Finset ℝ, R.card = (finrank ℚ W) ^ 2 + 1 ∧
+      (∀ t ∈ R, (t : ℂ) * lam ∈ P ∧ (t : ℂ) * lam ∈ LogAlg) ∧
+      (∀ t ∈ R, ∀ s ∈ R, t ≠ s → ∀ q : ℚ, (t : ℂ) - (s : ℂ) ≠ (q : ℂ)) ∧
+      ∃ t ∈ R, (∀ w : W, w ≠ 0 → (t : ℂ) * (w : ℂ) ∉ LogAlg) ∧
+        ∀ q : ℚ, (t : ℂ) ≠ (q : ℂ) := by
+  classical
+  obtain ⟨C, hC, hmem, hdist, u, hu, _, hr⟩ :=
+    exists_quadratic_candidate_finset hSix lam hlam0 hlam P W hP hW hWnot hd hdim
+  let g : ℂ → ℝ := fun v => (v / lam).re
+  have hg (v : ℂ) (hv : v ∈ C) : (g v : ℂ) * lam = v := by
+    obtain ⟨t, ht⟩ := hreal ⟨v, hmem v hv⟩
+    change v / lam = (t : ℂ) at ht
+    change ((v / lam).re : ℂ) * lam = v
+    rw [ht, Complex.ofReal_re, ← ht, div_mul_cancel₀ _ hlam0]
+  have hgi : Set.InjOn g (↑C : Set ℂ) := by
+    intro v hv x hx he
+    calc
+      v = (g v : ℂ) * lam := (hg v hv).symm
+      _ = (g x : ℂ) * lam := by rw [he]
+      _ = x := hg x hx
+  let R := C.image g
+  refine ⟨R, ?_, ?_, ?_, ?_⟩
+  · change (C.image g).card = _
+    rw [Finset.card_image_of_injOn hgi, hC]
+  · intro t ht
+    change t ∈ C.image g at ht
+    obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp ht
+    rw [hg v hv]
+    exact ⟨hmem v hv, hP (hmem v hv)⟩
+  · intro t ht s hs hne q he
+    change t ∈ C.image g at ht
+    change s ∈ C.image g at hs
+    obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp ht
+    obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hs
+    have hne' : v ≠ x := fun h => hne (congrArg g h)
+    apply hdist v hv x hx hne' q
+    calc
+      v - x = (g v : ℂ) * lam - (g x : ℂ) * lam := by rw [hg v hv, hg x hx]
+      _ = ((g v : ℂ) - (g x : ℂ)) * lam := by rw [sub_mul]
+      _ = q • lam := by rw [he]; rfl
+  · refine ⟨g u, Finset.mem_image.mpr ⟨u, hu, rfl⟩, ?_, ?_⟩
+    · have he : (g u : ℂ) = u / lam := (eq_div_iff hlam0).mpr (hg u hu)
+      rw [he]
+      exact hr
+    · apply separator_nonrational W hW _ (g u : ℂ)
+      · let i : Fin (finrank ℚ W) := ⟨0, by omega⟩
+        exact ⟨(Module.finBasis ℚ W) i, (Module.finBasis ℚ W).ne_zero i⟩
+      · have he : (g u : ℂ) = u / lam := (eq_div_iff hlam0).mpr (hg u hu)
+        rw [he]
+        exact hr
+
+/-- The real quadratic list contains a transcendental separating
+multiplier, under the two classical transcendence-theory inputs. -/
+theorem exists_transcendental_quadratic_candidate_finset
+    (hSix : SixExponentials) (hGS : GelfondSchneider)
+    (lam : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ P] [FiniteDimensional ℚ W]
+    (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
+    (hWnot : lam ∉ W) (hd : 1 ≤ finrank ℚ W)
+    (hdim : finrank ℚ W + 2 ≤ finrank ℚ ↥(P ⊔ (ℚ ∙ lam) : Submodule ℚ ℂ))
+    (hreal : ∀ u : P, ∃ t : ℝ, (u : ℂ) / lam = (t : ℂ)) :
+    ∃ R : Finset ℝ, R.card = (finrank ℚ W) ^ 2 + 1 ∧
+      (∀ t ∈ R, (t : ℂ) * lam ∈ P ∧ (t : ℂ) * lam ∈ LogAlg) ∧
+      (∀ t ∈ R, ∀ s ∈ R, t ≠ s → ∀ q : ℚ, (t : ℂ) - (s : ℂ) ≠ (q : ℂ)) ∧
+      ∃ t ∈ R, Transcendental ℚ (t : ℂ) ∧
+        ∀ w : W, w ≠ 0 → (t : ℂ) * (w : ℂ) ∉ LogAlg := by
+  obtain ⟨R, hR, hm, hdist, t, ht, hr, hirr⟩ :=
+    exists_real_quadratic_candidate_finset hSix lam hlam0 hlam P W hP hW hWnot hd hdim hreal
+  exact ⟨R, hR, hm, hdist, t, ht,
+    logAlg_irrational_multiplier_transcendental hGS lam (t : ℂ) hlam0 hlam (hm t ht).2 hirr, hr⟩
+
+end RealTranscendentalCandidates
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -1360,3 +1506,7 @@ end RRT
 #print axioms RRT.exists_exact_effective_parameter_space
 #print axioms RRT.effective_parameters_distinct_mod_bridge
 #print axioms RRT.exists_quadratic_candidate_finset
+#print axioms RRT.logAlg_irrational_multiplier_transcendental
+#print axioms RRT.separator_nonrational
+#print axioms RRT.exists_real_quadratic_candidate_finset
+#print axioms RRT.exists_transcendental_quadratic_candidate_finset
