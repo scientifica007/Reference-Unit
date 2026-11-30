@@ -1316,7 +1316,7 @@ section RealTranscendentalCandidates
 
 /-- Gelfond--Schneider in its all-logarithms formulation: the base
 exp z is nonzero automatically and must differ from one.
-This is a proposition supplied as a theorem argument, not an axiom. -/
+This proposition is supplied explicitly as a theorem argument. -/
 def GelfondSchneider : Prop :=
   ∀ z t : ℂ, z ∈ LogAlg → Complex.exp z ≠ 1 →
     IsAlgebraic ℚ t → (∀ q : ℚ, t ≠ (q : ℂ)) → t * z ∉ LogAlg
