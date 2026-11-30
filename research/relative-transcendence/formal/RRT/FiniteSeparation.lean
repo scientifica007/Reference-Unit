@@ -308,7 +308,7 @@ theorem rank_step_of_independent_replacement {ι : Type*}
     funext k i
     change (A + q • C) i k = coord ((F + q • G) (x k)) i
     simp [A, C, Matrix.add_apply, Matrix.smul_apply, LinearMap.add_apply,
-      LinearMap.smul_apply, map_add, map_smul, Pi.add_apply, Pi.smul_apply] <;> ring
+      LinearMap.smul_apply, map_add, map_smul, Pi.add_apply, Pi.smul_apply]
   rw [heq] at hcols
   have hli : LinearIndependent ℚ (fun k => (F + q • G) (x k)) :=
     LinearIndependent.of_comp coord hcols
