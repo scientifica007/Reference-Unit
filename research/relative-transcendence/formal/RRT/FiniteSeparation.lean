@@ -1167,6 +1167,151 @@ theorem exists_quadratic_referential_candidate (hSix : SixExponentials)
 
 end QuantitativeReferential
 
+section EffectiveParameterSpace
+
+/-- Shrink a finite-dimensional parameter space to any prescribed
+dimension not exceeding its own. -/
+theorem exists_subspace_exact_finrank (S : Submodule ℚ ℂ)
+    [FiniteDimensional ℚ S] (n : ℕ) (hn : n ≤ finrank ℚ S) :
+    ∃ Q : Submodule ℚ ℂ, Q ≤ S ∧ finrank ℚ Q = n := by
+  obtain ⟨v, hv⟩ := exists_linearIndependent_of_le_finrank hn
+  let a : Fin n → ℂ := fun i => (v i : ℂ)
+  have ha : LinearIndependent ℚ a := hv.map' S.subtype S.ker_subtype
+  let Q := Submodule.span ℚ (Set.range a)
+  have hQ : Q ≤ S := by
+    apply Submodule.span_le.mpr
+    rintro z ⟨i, rfl⟩
+    exact (v i).property
+  refine ⟨Q, hQ, ?_⟩
+  change finrank ℚ (Submodule.span ℚ (Set.range a)) = n
+  rw [finrank_span_eq_card ha, Fintype.card_fin]
+
+/-- Remove the bridge direction from the original parameter space.
+The loss of dimension is precisely one when the bridge belongs to it,
+and zero otherwise. -/
+theorem exists_effective_parameter_space (lam : ℂ) (hlam0 : lam ≠ 0)
+    (P : Submodule ℚ ℂ) [FiniteDimensional ℚ P] (n : ℕ)
+    (hdim : n + 1 ≤ finrank ℚ (P ⊔ (ℚ ∙ lam))) :
+    ∃ S : Submodule ℚ ℂ, S ≤ P ∧ lam ∉ S ∧ n ≤ finrank ℚ S := by
+  classical
+  let A : Submodule ℚ ℂ := ℚ ∙ lam
+  have hA : finrank ℚ A = 1 := finrank_span_singleton hlam0
+  change n + 1 ≤ finrank ℚ (P ⊔ A) at hdim
+  by_cases hm : lam ∈ P
+  · have hle : A ≤ P := (Submodule.span_singleton_le_iff_mem lam P).mpr hm
+    rw [sup_of_le_left hle] at hdim
+    let x : P := ⟨lam, hm⟩
+    have hx : x ≠ 0 := by
+      intro h
+      exact hlam0 (congrArg Subtype.val h)
+    let U : Submodule ℚ P := ℚ ∙ x
+    obtain ⟨V, hcompl⟩ := U.exists_isCompl
+    have hV := Submodule.finrank_sup_add_finrank_inf_eq U V
+    rw [hcompl.sup_eq_top, hcompl.inf_eq_bot, finrank_top, finrank_bot, add_zero] at hV
+    have hU : finrank ℚ U = 1 := finrank_span_singleton hx
+    let f : V →ₗ[ℚ] ℂ := P.subtype.comp V.subtype
+    let S := LinearMap.range f
+    have hf : Function.Injective f := by
+      intro a b hab
+      apply Subtype.ext
+      apply Subtype.ext
+      exact hab
+    have hr := LinearMap.finrank_range_add_finrank_ker f
+    rw [LinearMap.ker_eq_bot.mpr hf, finrank_bot, add_zero] at hr
+    change finrank ℚ S = finrank ℚ V at hr
+    refine ⟨S, ?_, ?_, by omega⟩
+    · rintro z ⟨v, rfl⟩
+      exact (v : P).property
+    · rintro ⟨v, hv⟩
+      have he : (v : P) = x := by
+        apply Subtype.ext
+        exact hv
+      have hmem : x ∈ V := by
+        rw [← he]
+        exact v.property
+      have hmemU : x ∈ U := Submodule.mem_span_singleton_self x
+      have hh : x ∈ U ⊓ V := ⟨hmemU, hmem⟩
+      rw [hcompl.inf_eq_bot, Submodule.mem_bot] at hh
+      exact hx hh
+  · have hdis : Disjoint P A := Submodule.disjoint_span_singleton_of_not_mem hm
+    have hsum := Submodule.finrank_sup_add_finrank_inf_eq P A
+    rw [hdis.eq_bot, finrank_bot, add_zero] at hsum
+    exact ⟨P, le_rfl, hm, by omega⟩
+
+/-- The effective dimension criterion yields a subspace of exactly n
+directions independent of the bridge. -/
+theorem exists_exact_effective_parameter_space (lam : ℂ) (hlam0 : lam ≠ 0)
+    (P : Submodule ℚ ℂ) [FiniteDimensional ℚ P] (n : ℕ)
+    (hdim : n + 1 ≤ finrank ℚ (P ⊔ (ℚ ∙ lam))) :
+    ∃ S : Submodule ℚ ℂ, S ≤ P ∧ lam ∉ S ∧ finrank ℚ S = n := by
+  obtain ⟨Q, hQP, hnot, hQ⟩ := exists_effective_parameter_space lam hlam0 P n hdim
+  letI : FiniteDimensional ℚ Q := FiniteDimensional.of_injective
+    (Submodule.inclusion hQP) (Submodule.inclusion_injective hQP)
+  obtain ⟨S, hSQ, hS⟩ := exists_subspace_exact_finrank Q n hQ
+  exact ⟨S, hSQ.trans hQP, fun h => hnot (hSQ h), hS⟩
+
+/-- Distinct parameters in a space excluding the bridge cannot differ
+by a rational multiple of that bridge. -/
+theorem effective_parameters_distinct_mod_bridge (lam : ℂ)
+    (S : Submodule ℚ ℂ) (hnot : lam ∉ S)
+    (u v : S) (hne : u ≠ v) :
+    ∀ q : ℚ, (u : ℂ) - (v : ℂ) ≠ q • lam := by
+  intro q he
+  have hm : q • lam ∈ S := by
+    rw [← he]
+    exact S.sub_mem u.property v.property
+  by_cases hq : q = 0
+  · rw [hq, zero_smul, sub_eq_zero] at he
+    exact hne (Subtype.ext he)
+  · have hh := S.smul_mem q⁻¹ hm
+    rw [smul_smul, inv_mul_cancel₀ hq, one_smul] at hh
+    exact hnot hh
+
+/-- The full effective-dimension form of RRT-11-B: a finite subset of
+the original parameter space, with exactly d²+1 distinct elements,
+contains a separator. The six-exponentials input remains explicit. -/
+theorem exists_quadratic_candidate_finset (hSix : SixExponentials)
+    (lam : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ P] [FiniteDimensional ℚ W]
+    (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
+    (hWnot : lam ∉ W) (hd : 1 ≤ finrank ℚ W)
+    (hdim : finrank ℚ W + 2 ≤ finrank ℚ (P ⊔ (ℚ ∙ lam))) :
+    ∃ C : Finset ℂ, C.card = (finrank ℚ W) ^ 2 + 1 ∧
+      (∀ u ∈ C, u ∈ P) ∧
+      (∀ u ∈ C, ∀ v ∈ C, u ≠ v → ∀ q : ℚ, u - v ≠ q • lam) ∧
+      ∃ u ∈ C, (u / lam) * lam ∈ LogAlg ∧
+        ∀ w : W, w ≠ 0 → (u / lam) * (w : ℂ) ∉ LogAlg := by
+  classical
+  let d := finrank ℚ W
+  obtain ⟨S, hSP, hnot, hS⟩ := exists_exact_effective_parameter_space lam hlam0 P (d + 1) hdim
+  letI : FiniteDimensional ℚ S := FiniteDimensional.of_finrank_eq_succ hS
+  let b : Basis (Fin (d + 1)) ℚ S := (Module.finBasis ℚ S).reindex (finCongr hS)
+  let a : (Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) → ℂ :=
+    fun i => (quadraticCandidate d b i : ℂ)
+  have ha : Function.Injective a := by
+    intro i j hij
+    apply quadraticCandidate_injective d b
+    exact Subtype.ext hij
+  let C := Finset.univ.image a
+  have hC : C.card = d ^ 2 + 1 := by
+    change (Finset.univ.image a).card = _
+    rw [Finset.card_image_of_injective _ ha, Finset.card_univ, quadraticCandidate_index_card d hd]
+  have hmem (u : ℂ) (hu : u ∈ C) : u ∈ S := by
+    change u ∈ Finset.univ.image a at hu
+    obtain ⟨i, _, rfl⟩ := Finset.mem_image.mp hu
+    exact (quadraticCandidate d b i).property
+  obtain ⟨i, hi⟩ := exists_quadratic_referential_candidate hSix lam hlam0 hlam S W
+    (hSP.trans hP) hW hnot hWnot b
+  refine ⟨C, hC, fun u hu => hSP (hmem u hu), ?_, ?_⟩
+  · intro u hu v hv hne q
+    exact effective_parameters_distinct_mod_bridge lam S hnot
+      ⟨u, hmem u hu⟩ ⟨v, hmem v hv⟩
+      (fun he => hne (congrArg Subtype.val he)) q
+  · refine ⟨a i, Finset.mem_image.mpr ⟨i, Finset.mem_univ _, rfl⟩, ?_⟩
+    exact hi
+
+end EffectiveParameterSpace
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -1210,3 +1355,8 @@ end RRT
 #print axioms RRT.quadraticCandidate_injective
 #print axioms RRT.quadraticCandidate_finset_card
 #print axioms RRT.exists_quadratic_referential_candidate
+#print axioms RRT.exists_subspace_exact_finrank
+#print axioms RRT.exists_effective_parameter_space
+#print axioms RRT.exists_exact_effective_parameter_space
+#print axioms RRT.effective_parameters_distinct_mod_bridge
+#print axioms RRT.exists_quadratic_candidate_finset

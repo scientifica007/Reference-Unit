@@ -81,6 +81,11 @@ jobs:
               "RRT.quadraticCandidate_injective",
               "RRT.quadraticCandidate_finset_card",
               "RRT.exists_quadratic_referential_candidate",
+              "RRT.exists_subspace_exact_finrank",
+              "RRT.exists_effective_parameter_space",
+              "RRT.exists_exact_effective_parameter_space",
+              "RRT.effective_parameters_distinct_mod_bridge",
+              "RRT.exists_quadratic_candidate_finset",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()
