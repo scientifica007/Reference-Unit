@@ -800,6 +800,214 @@ theorem zero_column_pencil_finite_rank_step
 
 end QuantitativePencil
 
+section QuantitativeLinear
+
+variable {W B : Type*}
+  [AddCommGroup W] [Module ℚ W] [FiniteDimensional ℚ W]
+  [AddCommGroup B] [Module ℚ B]
+
+theorem finite_rank_step_of_independent_replacement {ι : Type*}
+    [Fintype ι] [DecidableEq ι]
+    (F G : W →ₗ[ℚ] B) (x : ι → W) (j : ι)
+    (hz : F (x j) = 0)
+    (hi : LinearIndependent ℚ (fun k => if k = j then G (x k) else F (x k)))
+    (hd : 1 ≤ Fintype.card ι) (hG : finrank ℚ (LinearMap.range G) < Fintype.card ι) :
+    ∃ q : ℕ, 1 ≤ q ∧ q ≤ Fintype.card ι - 1 ∧ Fintype.card ι ≤
+      finrank ℚ (LinearMap.range (F + (q : ℚ) • G)) := by
+  classical
+  let y : ι → B := fun k => if k = j then G (x k) else F (x k)
+  let L := Fintype.linearCombination ℚ y
+  have hinj : Function.Injective L :=
+    linearIndependent_iff_injective_fintypeLinearCombination.mp hi
+  obtain ⟨coord, hleft⟩ := L.exists_leftInverse_of_injective
+    (LinearMap.ker_eq_bot.mpr hinj)
+  have hcoord (k : ι) : coord (y k) = Pi.single k (1 : ℚ) := by
+    have h := DFunLike.congr_fun hleft (Pi.single k (1 : ℚ))
+    simpa only [L, LinearMap.comp_apply, Fintype.linearCombination_apply_single,
+      one_smul, LinearMap.id_apply] using h
+  let A : Matrix ι ι ℚ := Matrix.of fun i k => coord (F (x k)) i
+  let C : Matrix ι ι ℚ := Matrix.of fun i k => coord (G (x k)) i
+  have hA0 (i : ι) : A i j = 0 := by
+    change coord (F (x j)) i = 0
+    rw [hz, map_zero]
+    rfl
+  have hreplace : (Matrix.of fun i k => if k = j then C i k else A i k) =
+      (1 : Matrix ι ι ℚ) := by
+    ext i k
+    change (if k = j then coord (G (x k)) i else coord (F (x k)) i) = _
+    have hh := congrFun (hcoord k) i
+    by_cases hk : k = j
+    · simp only [y, if_pos hk] at hh ⊢
+      rw [hh]
+      by_cases hki : i = k <;> simp [Pi.single_apply, Matrix.one_apply, hki]
+    · simp only [y, if_neg hk] at hh ⊢
+      rw [hh]
+      by_cases hki : i = k <;> simp [Pi.single_apply, Matrix.one_apply, hki]
+  have hdet : (Matrix.of fun i k => if k = j then C i k else A i k).det ≠ 0 := by
+    rw [hreplace, Matrix.det_one]
+    exact one_ne_zero
+  have hsing : C.det = 0 := by
+    by_contra hn
+    have hc : LinearIndependent ℚ C.col :=
+      Matrix.linearIndependent_cols_iff_isUnit.mpr
+        ((Matrix.isUnit_iff_isUnit_det C).mpr (isUnit_iff_ne_zero.mpr hn))
+    have he : C.col = coord ∘ (fun k => G (x k)) := by
+      rfl
+    rw [he] at hc
+    have hli : LinearIndependent ℚ (fun k => G (x k)) :=
+      LinearIndependent.of_comp coord hc
+    have hspan : Submodule.span ℚ (Set.range (fun k => G (x k))) ≤
+        LinearMap.range G := by
+      apply Submodule.span_le.mpr
+      rintro z ⟨k, rfl⟩
+      exact ⟨x k, rfl⟩
+    have hb := Submodule.finrank_mono hspan
+    rw [finrank_span_eq_card hli] at hb
+    omega
+  obtain ⟨q, hq, hq', hqdet⟩ := zero_column_pencil_finite_rank_step A C j hd hA0 hsing hdet
+  have hcols : LinearIndependent ℚ (A + (q : ℚ) • C).col :=
+    Matrix.linearIndependent_cols_iff_isUnit.mpr
+      ((Matrix.isUnit_iff_isUnit_det (A + (q : ℚ) • C)).mpr (isUnit_iff_ne_zero.mpr hqdet))
+  have heq : (A + (q : ℚ) • C).col = coord ∘ (fun k => (F + (q : ℚ) • G) (x k)) := by
+    funext k i
+    change (A + (q : ℚ) • C) i k = coord ((F + (q : ℚ) • G) (x k)) i
+    simp [A, C, Matrix.add_apply, Matrix.smul_apply, LinearMap.add_apply,
+      LinearMap.smul_apply, map_add, map_smul, Pi.add_apply, Pi.smul_apply]
+  rw [heq] at hcols
+  have hli : LinearIndependent ℚ (fun k => (F + (q : ℚ) • G) (x k)) :=
+    LinearIndependent.of_comp coord hcols
+  have hspan : Submodule.span ℚ (Set.range (fun k => (F + (q : ℚ) • G) (x k))) ≤
+      LinearMap.range (F + (q : ℚ) • G) := by
+    apply Submodule.span_le.mpr
+    rintro z ⟨k, rfl⟩
+    exact ⟨x k, rfl⟩
+  have hb := Submodule.finrank_mono hspan
+  rw [finrank_span_eq_card hli] at hb
+  exact ⟨q, hq, hq', hb⟩
+
+theorem finite_rank_increases_of_kernel_escape
+    (F G : W →ₗ[ℚ] B) (w : W) (hw : w ∈ LinearMap.ker F)
+    (he : G w ∉ LinearMap.range F)
+    (hG : finrank ℚ (LinearMap.range G) ≤ finrank ℚ (LinearMap.range F)) :
+    ∃ q : ℕ, 1 ≤ q ∧ q ≤ finrank ℚ (LinearMap.range F) ∧
+      finrank ℚ (LinearMap.range F) <
+        finrank ℚ (LinearMap.range (F + (q : ℚ) • G)) := by
+  classical
+  let r := finrank ℚ (LinearMap.range F)
+  let b := Module.finBasis ℚ (LinearMap.range F)
+  have hex (i : Fin r) : ∃ u : W, F u = (b i : B) := (b i).property
+  choose pre hpre using hex
+  let x : Fin r ⊕ Unit → W := Sum.elim pre (fun _ => w)
+  let j : Fin r ⊕ Unit := Sum.inr ()
+  have hquot : LinearIndependent ℚ
+      (Submodule.Quotient.mk (p := LinearMap.range F) ∘ (fun _ : Unit => G w)) := by
+    apply (linearIndependent_unique_iff _).mpr
+    change Submodule.Quotient.mk (p := LinearMap.range F) (G w) ≠ 0
+    intro h
+    exact he ((Submodule.Quotient.mk_eq_zero (LinearMap.range F)).mp h)
+  have hb := b.linearIndependent.sumElim_of_quotient (fun _ : Unit => G w) hquot
+  have hy : (fun k => if k = j then G (x k) else F (x k)) =
+      Sum.elim (fun i : Fin r => (b i : B)) (fun _ : Unit => G w) := by
+    funext k
+    cases k with
+    | inl i => simp [x, j, hpre]
+    | inr u =>
+      cases u
+      simp [x, j]
+  have hli : LinearIndependent ℚ (fun k => if k = j then G (x k) else F (x k)) := by
+    rw [hy]
+    exact hb
+  have hz : F (x j) = 0 := by
+    change F w = 0
+    exact hw
+  have hc : Fintype.card (Fin r ⊕ Unit) = r + 1 := by simp
+  have hd : 1 ≤ Fintype.card (Fin r ⊕ Unit) := by omega
+  have hg : finrank ℚ (LinearMap.range G) < Fintype.card (Fin r ⊕ Unit) := by
+    change finrank ℚ (LinearMap.range G) ≤ r at hG
+    omega
+  obtain ⟨q, hq, hq', hr⟩ := finite_rank_step_of_independent_replacement F G x j hz hli hd hg
+  rw [hc] at hq' hr
+  exact ⟨q, hq, by change q ≤ r; omega, by change r < _; omega⟩
+
+
+variable {P : Type*} [AddCommGroup P] [Module ℚ P]
+
+/-- A fixed star of basis directions and short integer pencils suffices
+under row bounds and nullity at most one for each basis member. -/
+theorem exists_quadratic_basis_candidate {ι : Type*} [Fintype ι]
+    (T : P →ₗ[ℚ] W →ₗ[ℚ] B) (b : Basis ι ℚ P) (i0 : ι)
+    (hrow : ∀ w : W, w ≠ 0 → finrank ℚ W ≤ finrank ℚ (LinearMap.range (T.flip w)))
+    (hcol : ∀ i : ι, finrank ℚ (LinearMap.ker (T (b i))) ≤ 1) :
+    (∃ i : ι, Function.Injective (T (b i))) ∨
+    ∃ j : ι, j ≠ i0 ∧ ∃ q : ℕ, 1 ≤ q ∧ q ≤ finrank ℚ W - 1 ∧
+      Function.Injective (T (b i0 + (q : ℚ) • b j)) := by
+  classical
+  by_cases h : ∃ i : ι, Function.Injective (T (b i))
+  · exact Or.inl h
+  right
+  have hnot (i : ι) : ¬ Function.Injective (T (b i)) := fun hi => h ⟨i, hi⟩
+  have hker (i : ι) : LinearMap.ker (T (b i)) ≠ ⊥ :=
+    fun hi => hnot i (LinearMap.ker_eq_bot.mp hi)
+  have hdim (i : ι) : finrank ℚ (LinearMap.range (T (b i))) = finrank ℚ W - 1 := by
+    have hn := LinearMap.finrank_range_add_finrank_ker (T (b i))
+    have hc := hcol i
+    have hp : finrank ℚ (LinearMap.ker (T (b i))) ≠ 0 :=
+      fun hz => hker i (Submodule.finrank_eq_zero.mp hz)
+    omega
+  let F := T (b i0)
+  have hwex : ∃ w : W, w ∈ LinearMap.ker F ∧ w ≠ 0 := by
+    by_contra hn
+    apply hker i0
+    apply le_antisymm ?_ bot_le
+    intro w hw
+    rw [Submodule.mem_bot]
+    by_contra hw0
+    exact hn ⟨w, hw, hw0⟩
+  obtain ⟨w, hw, hw0⟩ := hwex
+  have hj : ∃ j : ι, T (b j) w ∉ LinearMap.range F := by
+    by_contra hn
+    have hb (i : ι) : T (b i) w ∈ LinearMap.range F := by
+      by_contra hi
+      exact hn ⟨i, hi⟩
+    have hle : LinearMap.range (T.flip w) ≤ LinearMap.range F := by
+      rintro z ⟨v, rfl⟩
+      have hm : (T.flip w) (∑ i, b.repr v i • b i) ∈ LinearMap.range F := by
+        rw [map_sum]
+        apply Submodule.sum_mem
+        intro i _
+        rw [map_smul]
+        exact (LinearMap.range F).smul_mem _ (hb i)
+      rwa [b.sum_repr] at hm
+    have hr := Submodule.finrank_mono hle
+    have hh := hrow w hw0
+    have he := hdim i0
+    change finrank ℚ (LinearMap.range F) = finrank ℚ W - 1 at he
+    have hp := LinearMap.finrank_range_add_finrank_ker F
+    have hk : finrank ℚ (LinearMap.ker F) ≠ 0 :=
+      fun hz => hker i0 (Submodule.finrank_eq_zero.mp hz)
+    omega
+  obtain ⟨j, hj⟩ := hj
+  have hj0 : j ≠ i0 := by
+    intro he
+    subst j
+    exact hj ⟨w, rfl⟩
+  have hg : finrank ℚ (LinearMap.range (T (b j))) ≤ finrank ℚ (LinearMap.range F) := by
+    change _ ≤ finrank ℚ (LinearMap.range (T (b i0)))
+    rw [hdim j, hdim i0]
+  obtain ⟨q, hq, hq', hr⟩ := finite_rank_increases_of_kernel_escape F (T (b j)) w hw hj hg
+  have he := hdim i0
+  change finrank ℚ (LinearMap.range F) = finrank ℚ W - 1 at he
+  have hfull : Function.Injective (T (b i0 + (q : ℚ) • b j)) := by
+    rw [map_add, map_smul]
+    change Function.Injective (F + (q : ℚ) • T (b j))
+    rw [← LinearMap.ker_eq_bot]
+    apply Submodule.finrank_eq_zero.mp
+    have hnull := LinearMap.finrank_range_add_finrank_ker (F + (q : ℚ) • T (b j))
+    omega
+  exact ⟨j, hj0, q, hq, by omega, hfull⟩
+
+end QuantitativeLinear
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -834,3 +1042,6 @@ end RRT
 #print axioms RRT.pencilPolynomial_det_top_coeff
 #print axioms RRT.pencilPolynomial_singular_degree
 #print axioms RRT.zero_column_pencil_finite_rank_step
+#print axioms RRT.finite_rank_step_of_independent_replacement
+#print axioms RRT.finite_rank_increases_of_kernel_escape
+#print axioms RRT.exists_quadratic_basis_candidate
