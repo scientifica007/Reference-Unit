@@ -1516,6 +1516,7 @@ theorem quadraticCandidate_log_formula (d : ℕ) (p : Fin (d + 1) → ℕ)
       Complex.ofReal_add, Complex.ofReal_mul]
     change ((Real.log (p 0 : ℝ) : ℂ) + ((q.val + 1 : ℕ) : ℂ) * (Real.log (p j.succ : ℝ) : ℂ)) = _
     push_cast
+    rfl
 
 /-- Explicit log_a(p_i) and log_a(p_0 p_j^q) candidates from independent
 integer logarithms outside the bridge line. The arithmetic independence
