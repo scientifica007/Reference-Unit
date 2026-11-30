@@ -303,7 +303,7 @@ theorem rank_step_of_independent_replacement {ι : Type*}
   obtain ⟨q, hq, hqdet⟩ := zero_column_pencil_rank_step A C j hA0 hdet
   have hcols : LinearIndependent ℚ (A + q • C).col :=
     Matrix.linearIndependent_cols_iff_isUnit.mpr
-      (Matrix.isUnit_iff_isUnit_det.mpr (isUnit_iff_ne_zero.mpr hqdet))
+      ((Matrix.isUnit_iff_isUnit_det (A + q • C)).mpr (isUnit_iff_ne_zero.mpr hqdet))
   have heq : (A + q • C).col = coord ∘ (fun k => (F + q • G) (x k)) := by
     funext k i
     change (A + q • C) i k = coord ((F + q • G) (x k)) i
@@ -340,7 +340,7 @@ theorem rank_increases_of_kernel_escape
     apply (linearIndependent_unique_iff _).mpr
     change Submodule.Quotient.mk (p := LinearMap.range F) (G w) ≠ 0
     intro h
-    exact he (Submodule.Quotient.mk_eq_zero.mp h)
+    exact he ((Submodule.Quotient.mk_eq_zero (LinearMap.range F)).mp h)
   have hb := b.linearIndependent.sumElim_of_quotient (fun _ : Unit => G w) hquot
   have hy : (fun k => if k = j then G (x k) else F (x k)) =
       Sum.elim (fun i : Fin r => (b i : B)) (fun _ : Unit => G w) := by
