@@ -1,0 +1,72 @@
+name: RRT Lean verification
+on:
+  push:
+    branches:
+      - 'research/relative-transcendence'
+    paths:
+      - 'research/relative-transcendence/formal/**'
+      - '.github/workflows/rrt-lean.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/research/relative-transcendence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject placeholders and additional trusted declarations
+        working-directory: research/relative-transcendence/formal
+        run: |
+          if grep -nE '\b(sorry|admit|axiom|native_decide|sorryAx)\b' RRT.lean RRT/*.lean; then
+            exit 1
+          fi
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          lake-package-directory: research/relative-transcendence/formal
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - name: Strict build and exact declaration audit
+        working-directory: research/relative-transcendence/formal
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake build
+          lake env lean -DwarningAsError=true RRT/FiniteSeparation.lean | tee axiom-report.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          expected = {
+              "RRT.row_bound_of_kernel_bound",
+              "RRT.injective_of_compression",
+              "RRT.injective_of_effective_bound_and_compression",
+              "RRT.nonzero_on_candidate_line",
+              "RRT.candidate_count",
+              "RRT.no_three_compatible",
+              "RRT.two_candidates_one_direction",
+          }
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          seen = set()
+          s = Path("axiom-report.txt").read_text()
+          for m in re.finditer(r"^'([^'\r\n]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)$", s, re.MULTILINE):
+              name = m.group(1)
+              if name not in expected or name in seen:
+                  raise SystemExit("Unexpected/duplicate report: " + name)
+              seen.add(name)
+              deps = {v.strip() for v in (m.group(2) or "").split(",") if v.strip()}
+              if deps - allowed:
+                  raise SystemExit(f"{name}: unexpected axioms {deps - allowed}")
+          if seen != expected:
+              raise SystemExit("Missing reports: " + str(sorted(expected - seen)))
+          print(f"PASS: {len(seen)} explicit reports; no disallowed axioms.")
+          PY
+      - name: Archive reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fv-rrt-01-axiom-report
+          path: research/relative-transcendence/formal/axiom-report.txt
+          if-no-files-found: warn
