@@ -55,6 +55,12 @@ jobs:
               "RRT.compression_of_maximal_rank",
               "RRT.exists_maximal_rank",
               "RRT.exists_injective_of_effective_bound",
+              "RRT.algebraic_integer_power",
+              "RRT.logAlg_rat_smul",
+              "RRT.logAlg_nonzero_smul_iff",
+              "RRT.mem_compatibilitySubmodule",
+              "RRT.compatible_finite_subspace_rank_le_two",
+              "RRT.referentialEvaluation_eq_zero_iff",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()

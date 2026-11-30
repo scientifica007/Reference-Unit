@@ -406,6 +406,123 @@ theorem exists_injective_of_effective_bound [FiniteDimensional ℚ P]
 
 end AbstractRank
 
+section LogarithmicBridge
+
+/-- Algebraicity is closed under integral powers in the complex field. -/
+theorem algebraic_integer_power {z : ℂ} (hz : IsAlgebraic ℚ z) (n : ℤ) :
+    IsAlgebraic ℚ (z ^ n) := by
+  cases n with
+  | ofNat n => simpa only [zpow_natCast] using hz.pow n
+  | negSucc n =>
+    rw [zpow_negSucc]
+    exact (hz.pow (n + 1)).inv
+
+/-- LogAlg is closed under rational scaling, by clearing the denominator
+in the exponential and using algebraicity of a positive integral power. -/
+theorem logAlg_rat_smul (q : ℚ) (z : ℂ) (hz : z ∈ LogAlg) :
+    q • z ∈ LogAlg := by
+  change IsAlgebraic ℚ (Complex.exp z) at hz
+  change IsAlgebraic ℚ (Complex.exp (q • z))
+  have hd : (q.den : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr q.den_nz
+  have he : (q.den : ℂ) * (q • z) = (q.num : ℂ) * z := by
+    change (q.den : ℂ) * ((q : ℂ) * z) = (q.num : ℂ) * z
+    rw [← mul_assoc, Rat.cast_def, mul_div_assoc, mul_comm (q.den : ℂ) (q.num : ℂ),
+      mul_div_cancel_right₀ _ hd]
+  apply IsAlgebraic.of_pow q.den_pos
+  rw [← Complex.exp_nat_mul, he, Complex.exp_int_mul]
+  exact algebraic_integer_power hz q.num
+
+/-- The rational vector space of logarithms of nonzero algebraic numbers. -/
+def logAlgSubmodule : Submodule ℚ ℂ where
+  carrier := LogAlg
+  zero_mem' := by
+    change IsAlgebraic ℚ (Complex.exp 0)
+    rw [Complex.exp_zero]
+    exact isAlgebraic_one
+  add_mem' := by
+    intro x y hx hy
+    change IsAlgebraic ℚ (Complex.exp x) at hx
+    change IsAlgebraic ℚ (Complex.exp y) at hy
+    change IsAlgebraic ℚ (Complex.exp (x + y))
+    rw [Complex.exp_add]
+    exact hx.mul hy
+  smul_mem' := by
+    intro q z hz
+    exact logAlg_rat_smul q z hz
+
+theorem logAlg_nonzero_smul_iff (q : ℚ) (hq : q ≠ 0) (z : ℂ) :
+    q • z ∈ LogAlg ↔ z ∈ LogAlg := by
+  constructor
+  · intro h
+    have h' := logAlg_rat_smul q⁻¹ (q • z) h
+    rw [smul_smul, inv_mul_cancel₀ hq, one_smul] at h'
+    exact h'
+  · exact logAlg_rat_smul q z
+
+/-- The logarithmic compatibility space V_s. -/
+def compatibilitySubmodule (s : ℂ) : Submodule ℚ ℂ :=
+  logAlgSubmodule ⊓ logAlgSubmodule.comap (LinearMap.mulLeft ℚ s)
+
+theorem mem_compatibilitySubmodule (s z : ℂ) :
+    z ∈ compatibilitySubmodule s ↔ z ∈ LogAlg ∧ s * z ∈ LogAlg := by
+  rfl
+
+/-- The six-exponentials hypothesis bounds every finite-dimensional
+subspace of V_s by two. No finiteness assumption on V_s is needed. -/
+theorem compatible_finite_subspace_rank_le_two (hSix : SixExponentials)
+    (s : ℂ) (hs : LinearIndependent ℚ ![(1 : ℂ), s])
+    (S : Submodule ℚ ℂ) [FiniteDimensional ℚ S]
+    (hS : S ≤ compatibilitySubmodule s) :
+    finrank ℚ S ≤ 2 := by
+  classical
+  by_contra h
+  have h3 : 3 ≤ finrank ℚ S := by omega
+  let b := Module.finBasis ℚ S
+  let e := Fin.castLE h3
+  let a : Fin 3 → ℂ := fun i => (b (e i) : ℂ)
+  have hli : LinearIndependent ℚ a :=
+    (b.linearIndependent.comp e (Fin.castLE_injective h3)).map' S.subtype S.ker_subtype
+  have hm (i : Fin 3) : a i ∈ LogAlg ∧ s * a i ∈ LogAlg :=
+    (mem_compatibilitySubmodule s (a i)).mp (hS (b (e i)).property)
+  obtain ⟨i, j, hij⟩ := hSix ![(1 : ℂ), s] a hs hli
+  have hbad : IsAlgebraic ℚ (Complex.exp ((![(1 : ℂ), s] : Fin 2 → ℂ) i * a j)) := by
+    fin_cases i
+    · simpa using (hm j).1
+    · simpa using (hm j).2
+  exact hij hbad
+
+/-- The bilinear evaluation map, with the quotient by algebraic logarithms.
+P and W need not themselves be spaces of logarithms for its definition. -/
+def referentialEvaluation (lam : ℂ) (P W : Submodule ℚ ℂ) :
+    P →ₗ[ℚ] W →ₗ[ℚ] (ℂ ⧸ logAlgSubmodule) :=
+  LinearMap.mk₂ ℚ (fun u w => logAlgSubmodule.mkQ (((u : ℂ) / lam) * (w : ℂ)))
+    (by
+      intro u v w
+      change logAlgSubmodule.mkQ (((u : ℂ) + (v : ℂ)) / lam * (w : ℂ)) = _
+      rw [add_div, add_mul, map_add])
+    (by
+      intro c u w
+      change logAlgSubmodule.mkQ (((c : ℂ) * (u : ℂ)) / lam * (w : ℂ)) = _
+      rw [mul_div_assoc, mul_assoc]
+      exact logAlgSubmodule.mkQ.map_smul c (((u : ℂ) / lam) * (w : ℂ)))
+    (by
+      intro u w v
+      change logAlgSubmodule.mkQ (((u : ℂ) / lam) * ((w : ℂ) + (v : ℂ))) = _
+      rw [mul_add, map_add])
+    (by
+      intro c u w
+      change logAlgSubmodule.mkQ (((u : ℂ) / lam) * ((c : ℂ) * (w : ℂ))) = _
+      rw [← mul_assoc, mul_comm ((u : ℂ) / lam) (c : ℂ), mul_assoc]
+      exact logAlgSubmodule.mkQ.map_smul c (((u : ℂ) / lam) * (w : ℂ)))
+
+theorem referentialEvaluation_eq_zero_iff (lam : ℂ) (P W : Submodule ℚ ℂ)
+    (u : P) (w : W) :
+    referentialEvaluation lam P W u w = 0 ↔ ((u : ℂ) / lam) * (w : ℂ) ∈ LogAlg := by
+  change Submodule.Quotient.mk (p := logAlgSubmodule) (((u : ℂ) / lam) * (w : ℂ)) = 0 ↔ _
+  exact Submodule.Quotient.mk_eq_zero logAlgSubmodule
+
+end LogarithmicBridge
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -423,3 +540,9 @@ end RRT
 #print axioms RRT.compression_of_maximal_rank
 #print axioms RRT.exists_maximal_rank
 #print axioms RRT.exists_injective_of_effective_bound
+#print axioms RRT.algebraic_integer_power
+#print axioms RRT.logAlg_rat_smul
+#print axioms RRT.logAlg_nonzero_smul_iff
+#print axioms RRT.mem_compatibilitySubmodule
+#print axioms RRT.compatible_finite_subspace_rank_le_two
+#print axioms RRT.referentialEvaluation_eq_zero_iff
