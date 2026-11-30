@@ -1008,6 +1008,152 @@ theorem exists_quadratic_basis_candidate {ι : Type*} [Fintype ι]
 
 end QuantitativeLinear
 
+section QuantitativeReferential
+
+/-- The evaluation is symmetric when the parameter and testing spaces
+are exchanged. -/
+theorem referentialEvaluation_flip (lam : ℂ) (P W : Submodule ℚ ℂ) :
+    (referentialEvaluation lam W P).flip = referentialEvaluation lam P W := by
+  ext u w
+  change logAlgSubmodule.mkQ (((w : ℂ) / lam) * (u : ℂ)) =
+    logAlgSubmodule.mkQ (((u : ℂ) / lam) * (w : ℂ))
+  congr 1
+  simp only [div_eq_mul_inv]
+  ring
+
+/-- Column nullity bound for every nonzero parameter in an effective space. -/
+theorem referentialEvaluation_column_bound (hSix : SixExponentials)
+    (lam : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ W]
+    (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
+    (hPnot : lam ∉ P) (hWnot : lam ∉ W)
+    (u : P) (hu : u ≠ 0) :
+    finrank ℚ (LinearMap.ker (referentialEvaluation lam P W u)) ≤ 1 := by
+  have h := (referentialEvaluation_kernel_bounds hSix lam hlam0 hlam W P
+    hW hP hPnot u hu).2 hWnot
+  rw [referentialEvaluation_flip] at h
+  exact h
+
+/-- A fixed indexed list: the basis and the short pencils based at its
+first member. The second index represents the positive integer q+1. -/
+noncomputable def quadraticCandidate {P : Type*} [AddCommGroup P] [Module ℚ P]
+    (d : ℕ) (b : Basis (Fin (d + 1)) ℚ P) :
+    (Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) → P
+  | Sum.inl i => b i
+  | Sum.inr (j, q) => b 0 + ((q.val + 1 : ℕ) : ℚ) • b j.succ
+
+theorem quadraticCandidate_index_card (d : ℕ) (hd : 1 ≤ d) :
+    Fintype.card (Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) = d ^ 2 + 1 := by
+  rw [Fintype.card_sum, Fintype.card_prod]
+  simp only [Fintype.card_fin]
+  exact candidate_count d hd
+
+/-- The indexed candidate family has no repeated parameter. -/
+theorem quadraticCandidate_injective {P : Type*} [AddCommGroup P] [Module ℚ P]
+    (d : ℕ) (b : Basis (Fin (d + 1)) ℚ P) :
+    Function.Injective (quadraticCandidate d b) := by
+  classical
+  have hcoord (j : Fin d) (q : Fin (d - 1)) (k : Fin (d + 1)) :
+      b.repr (quadraticCandidate d b (Sum.inr (j, q))) k =
+        (if (0 : Fin (d + 1)) = k then 1 else 0) +
+        ((q.val + 1 : ℕ) : ℚ) * (if j.succ = k then 1 else 0) := by
+    simp [quadraticCandidate, map_add, map_smul, Finsupp.add_apply,
+      Finsupp.smul_apply, Basis.repr_self_apply, smul_eq_mul]
+  have hmixed (i : Fin (d + 1)) (j : Fin d) (q : Fin (d - 1)) :
+      quadraticCandidate d b (Sum.inl i) ≠ quadraticCandidate d b (Sum.inr (j, q)) := by
+    intro h
+    have h0 := congrArg (fun x : P => b.repr x 0) h
+    change b.repr (b i) 0 = _ at h0
+    rw [Basis.repr_self_apply, hcoord] at h0
+    simp [Fin.succ_ne_zero] at h0
+    have hi : i = 0 := by
+      by_contra hn
+      simp [hn] at h0
+    subst i
+    have hj := congrArg (fun x : P => b.repr x j.succ) h
+    change b.repr (b 0) j.succ = _ at hj
+    rw [Basis.repr_self_apply, hcoord] at hj
+    have hj0 : (0 : Fin (d + 1)) ≠ j.succ := (Fin.succ_ne_zero j).symm
+    simp [hj0] at hj
+  intro x y h
+  rcases x with i | ⟨j, q⟩ <;> rcases y with k | ⟨l, r⟩
+  · exact congrArg Sum.inl (b.injective h)
+  · exact False.elim (hmixed i l r h)
+  · exact False.elim (hmixed k j q h.symm)
+  · have hh := congrArg (fun x : P => b.repr x j.succ) h
+    rw [hcoord, hcoord] at hh
+    have hj0 : (0 : Fin (d + 1)) ≠ j.succ := (Fin.succ_ne_zero j).symm
+    have hlj : l = j := by
+      by_contra hn
+      have hs : l.succ ≠ j.succ := fun he => hn (Fin.succ_injective d he)
+      simp [hj0, hs] at hh
+    subst l
+    simp [hj0] at hh
+    have hqr : q = r := by
+      apply Fin.ext
+      exact_mod_cast hh
+    subst r
+    rfl
+
+/-- The actual finite set of candidates contains precisely d^2+1 elements. -/
+theorem quadraticCandidate_finset_card {P : Type*} [AddCommGroup P] [Module ℚ P]
+    [DecidableEq P] (d : ℕ) (hd : 1 ≤ d) (b : Basis (Fin (d + 1)) ℚ P) :
+    (Finset.univ.image (quadraticCandidate d b)).card = d ^ 2 + 1 := by
+  rw [Finset.card_image_of_injective _ (quadraticCandidate_injective d b),
+    Finset.card_univ, quadraticCandidate_index_card d hd]
+
+/-- RRT-11-B for a chosen effective parameter space and its basis.
+No decision procedure for logarithmic membership is assumed. -/
+theorem exists_quadratic_referential_candidate (hSix : SixExponentials)
+    (lam : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ P] [FiniteDimensional ℚ W]
+    (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
+    (hPnot : lam ∉ P) (hWnot : lam ∉ W)
+    (b : Basis (Fin (finrank ℚ W + 1)) ℚ P) :
+    ∃ a : Fin (finrank ℚ W + 1) ⊕
+        (Fin (finrank ℚ W) × Fin (finrank ℚ W - 1)),
+      let u := quadraticCandidate (finrank ℚ W) b a
+      ((u : ℂ) / lam) * lam ∈ LogAlg ∧
+      ∀ w : W, w ≠ 0 → ((u : ℂ) / lam) * (w : ℂ) ∉ LogAlg := by
+  let d := finrank ℚ W
+  let T := referentialEvaluation lam P W
+  have hdim : finrank ℚ W + 1 ≤ finrank ℚ P := by
+    rw [finrank_eq_card_basis b, Fintype.card_fin]
+  have hrow := row_bound_of_kernel_bound T 1 hdim
+    (fun w hw => (referentialEvaluation_kernel_bounds hSix lam hlam0 hlam
+      P W hP hW hWnot w hw).2 hPnot)
+  have hcol (i : Fin (d + 1)) : finrank ℚ (LinearMap.ker (T (b i))) ≤ 1 :=
+    referentialEvaluation_column_bound hSix lam hlam0 hlam P W hP hW
+      hPnot hWnot (b i) (b.ne_zero i)
+  have hgood (a : Fin (d + 1) ⊕ (Fin d × Fin (d - 1)))
+      (hi : Function.Injective (T (quadraticCandidate d b a))) :
+      let u := quadraticCandidate d b a
+      ((u : ℂ) / lam) * lam ∈ LogAlg ∧
+      ∀ w : W, w ≠ 0 → ((u : ℂ) / lam) * (w : ℂ) ∉ LogAlg := by
+    dsimp only
+    constructor
+    · rw [div_mul_cancel₀ _ hlam0]
+      exact hP (quadraticCandidate d b a).property
+    · intro w hw hm
+      have he : T (quadraticCandidate d b a) w = 0 :=
+        (referentialEvaluation_eq_zero_iff lam P W (quadraticCandidate d b a) w).mpr hm
+      exact hw (hi (by rw [he, map_zero]))
+  rcases exists_quadratic_basis_candidate T b 0 hrow hcol with ⟨i, hi⟩ | ⟨j, hj, q, hq, hq', hi⟩
+  · exact ⟨Sum.inl i, hgood (Sum.inl i) hi⟩
+  · obtain ⟨k, hk⟩ := Fin.exists_succ_eq_of_ne_zero hj
+    let n : Fin (d - 1) := ⟨q - 1, by change q ≤ d - 1 at hq'; omega⟩
+    have hn : n.val + 1 = q := by dsimp [n]; omega
+    have hcan : quadraticCandidate d b (Sum.inr (k, n)) =
+        b 0 + (q : ℚ) • b j := by
+      change b 0 + ((n.val + 1 : ℕ) : ℚ) • b k.succ = _
+      rw [hn, hk]
+    apply Exists.intro (Sum.inr (k, n))
+    apply hgood
+    rw [hcan]
+    exact hi
+
+end QuantitativeReferential
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -1045,3 +1191,9 @@ end RRT
 #print axioms RRT.finite_rank_step_of_independent_replacement
 #print axioms RRT.finite_rank_increases_of_kernel_escape
 #print axioms RRT.exists_quadratic_basis_candidate
+#print axioms RRT.referentialEvaluation_flip
+#print axioms RRT.referentialEvaluation_column_bound
+#print axioms RRT.quadraticCandidate_index_card
+#print axioms RRT.quadraticCandidate_injective
+#print axioms RRT.quadraticCandidate_finset_card
+#print axioms RRT.exists_quadratic_referential_candidate

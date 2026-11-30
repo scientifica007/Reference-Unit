@@ -75,6 +75,12 @@ jobs:
               "RRT.finite_rank_step_of_independent_replacement",
               "RRT.finite_rank_increases_of_kernel_escape",
               "RRT.exists_quadratic_basis_candidate",
+              "RRT.referentialEvaluation_flip",
+              "RRT.referentialEvaluation_column_bound",
+              "RRT.quadraticCandidate_index_card",
+              "RRT.quadraticCandidate_injective",
+              "RRT.quadraticCandidate_finset_card",
+              "RRT.exists_quadratic_referential_candidate",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()
