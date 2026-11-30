@@ -523,6 +523,174 @@ theorem referentialEvaluation_eq_zero_iff (lam : ℂ) (P W : Submodule ℚ ℂ)
 
 end LogarithmicBridge
 
+section ReferentialSeparation
+
+/-- Independence of the normalized pair follows from exclusion of the
+external bridge from the testing space. -/
+theorem normalized_pair_independent (lam : ℂ) (hlam0 : lam ≠ 0)
+    (W : Submodule ℚ ℂ) (hW : lam ∉ W) (w : W) (hw : w ≠ 0) :
+    LinearIndependent ℚ ![(1 : ℂ), (w : ℂ) / lam] := by
+  rw [Fintype.linearIndependent_iff]
+  intro g h i
+  rw [Fin.sum_univ_two] at h
+  change (g 0 : ℂ) * 1 + (g 1 : ℂ) * ((w : ℂ) / lam) = 0 at h
+  have hrel : g 0 • lam + g 1 • (w : ℂ) = 0 := by
+    change (g 0 : ℂ) * lam + (g 1 : ℂ) * (w : ℂ) = 0
+    calc
+      _ = ((g 0 : ℂ) * 1 + (g 1 : ℂ) * ((w : ℂ) / lam)) * lam := by
+        rw [add_mul, mul_one, mul_assoc (g 1 : ℂ), div_mul_cancel₀ _ hlam0]
+      _ = 0 := by rw [h, zero_mul]
+  have he : g 0 • lam = -(g 1 • (w : ℂ)) := by
+    calc
+      _ = (g 0 • lam + g 1 • (w : ℂ)) - g 1 • (w : ℂ) := by abel
+      _ = _ := by rw [hrel, zero_sub]
+  have hm : g 0 • lam ∈ W := by
+    rw [he]
+    exact W.neg_mem (W.smul_mem _ w.property)
+  have h0 : g 0 = 0 := by
+    by_contra hn
+    have hh := W.smul_mem (g 0)⁻¹ hm
+    rw [smul_smul, inv_mul_cancel₀ hn, one_smul] at hh
+    exact hW hh
+  have h1 : g 1 = 0 := by
+    rw [h0, zero_smul, zero_add] at hrel
+    exact (smul_eq_zero.mp hrel).resolve_right (fun hz => hw (Subtype.ext hz))
+  fin_cases i
+  · exact h0
+  · exact h1
+
+/-- An external nonzero compatible direction consumes one of the two
+dimensions allowed by six exponentials. -/
+theorem compatible_finite_subspace_rank_le_one (hSix : SixExponentials)
+    (s : ℂ) (hs : LinearIndependent ℚ ![(1 : ℂ), s])
+    (S : Submodule ℚ ℂ) [FiniteDimensional ℚ S]
+    (hS : S ≤ compatibilitySubmodule s) (lam : ℂ)
+    (hlam0 : lam ≠ 0) (hlam : lam ∈ compatibilitySubmodule s)
+    (hnot : lam ∉ S) :
+    finrank ℚ S ≤ 1 := by
+  let A : Submodule ℚ ℂ := ℚ ∙ lam
+  have hA : A ≤ compatibilitySubmodule s :=
+    (Submodule.span_singleton_le_iff_mem lam (compatibilitySubmodule s)).mpr hlam
+  have hbound := compatible_finite_subspace_rank_le_two hSix s hs (S ⊔ A)
+    (sup_le hS hA)
+  have hdis : Disjoint S A := Submodule.disjoint_span_singleton_of_not_mem hnot
+  have hdim := Submodule.finrank_sup_add_finrank_inf_eq S A
+  rw [hdis.eq_bot, finrank_bot, add_zero] at hdim
+  have h1 : finrank ℚ A = 1 := finrank_span_singleton hlam0
+  omega
+
+/-- The evaluation kernel has dimension at most two in general and at
+most one when the parameter space excludes the external bridge. -/
+theorem referentialEvaluation_kernel_bounds (hSix : SixExponentials)
+    (lam : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ P]
+    (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
+    (hWnot : lam ∉ W) (w : W) (hw : w ≠ 0) :
+    finrank ℚ (LinearMap.ker ((referentialEvaluation lam P W).flip w)) ≤ 2 ∧
+    (lam ∉ P →
+      finrank ℚ (LinearMap.ker ((referentialEvaluation lam P W).flip w)) ≤ 1) := by
+  let K := LinearMap.ker ((referentialEvaluation lam P W).flip w)
+  let f : K →ₗ[ℚ] ℂ := P.subtype.comp K.subtype
+  let S := LinearMap.range f
+  let s : ℂ := (w : ℂ) / lam
+  have hs : LinearIndependent ℚ ![(1 : ℂ), s] :=
+    normalized_pair_independent lam hlam0 W hWnot w hw
+  have hSP : S ≤ P := by
+    rintro z ⟨v, rfl⟩
+    exact (v : P).property
+  have hS : S ≤ compatibilitySubmodule s := by
+    rintro z ⟨v, rfl⟩
+    apply (mem_compatibilitySubmodule s (f v)).mpr
+    constructor
+    · exact hP (v : P).property
+    · have hv : referentialEvaluation lam P W (v : P) w = 0 := v.property
+      have h := (referentialEvaluation_eq_zero_iff lam P W (v : P) w).mp hv
+      have he : s * f v = (((v : P) : ℂ) / lam) * (w : ℂ) := by
+        change ((w : ℂ) / lam) * ((v : P) : ℂ) =
+          (((v : P) : ℂ) / lam) * (w : ℂ)
+        simp only [div_eq_mul_inv]
+        ring
+      rw [he]
+      exact h
+  have hlamV : lam ∈ compatibilitySubmodule s := by
+    apply (mem_compatibilitySubmodule s lam).mpr
+    refine ⟨hlam, ?_⟩
+    change ((w : ℂ) / lam) * lam ∈ LogAlg
+    rw [div_mul_cancel₀ _ hlam0]
+    exact hW w.property
+  have hf : Function.Injective f := by
+    intro a b hab
+    apply Subtype.ext
+    apply Subtype.ext
+    exact hab
+  have hnull := LinearMap.finrank_range_add_finrank_ker f
+  rw [LinearMap.ker_eq_bot.mpr hf, finrank_bot, add_zero] at hnull
+  change finrank ℚ S = finrank ℚ K at hnull
+  constructor
+  · have h := compatible_finite_subspace_rank_le_two hSix s hs S hS
+    change finrank ℚ K ≤ 2
+    omega
+  · intro hPnot
+    have hn : lam ∉ S := fun hm => hPnot (hSP hm)
+    have h := compatible_finite_subspace_rank_le_one hSix s hs S hS lam hlam0 hlamV hn
+    change finrank ℚ K ≤ 1
+    omega
+
+/-- RRT-08 and RRT-11-A: a finite separating parameter exists under
+either the general bound or the improved bound excluding the bridge. -/
+theorem exists_referential_separator (hSix : SixExponentials)
+    (lam : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ P] [FiniteDimensional ℚ W]
+    (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
+    (hWnot : lam ∉ W)
+    (hdim : finrank ℚ W + 2 ≤ finrank ℚ P ∨
+      (lam ∉ P ∧ finrank ℚ W + 1 ≤ finrank ℚ P)) :
+    ∃ u : P, ((u : ℂ) / lam) * lam ∈ LogAlg ∧
+      ∀ w : W, w ≠ 0 → ((u : ℂ) / lam) * (w : ℂ) ∉ LogAlg := by
+  let T := referentialEvaluation lam P W
+  have hex : ∃ u : P, Function.Injective (T u) := by
+    rcases hdim with hd | ⟨hn, hd⟩
+    · exact exists_injective_of_effective_bound T 2 hd
+        (fun w hw => (referentialEvaluation_kernel_bounds hSix lam hlam0 hlam
+          P W hP hW hWnot w hw).1)
+    · exact exists_injective_of_effective_bound T 1 hd
+        (fun w hw => (referentialEvaluation_kernel_bounds hSix lam hlam0 hlam
+          P W hP hW hWnot w hw).2 hn)
+  obtain ⟨u, hu⟩ := hex
+  refine ⟨u, ?_, ?_⟩
+  · rw [div_mul_cancel₀ _ hlam0]
+    exact hP u.property
+  · intro w hw hm
+    have he : T u w = 0 := (referentialEvaluation_eq_zero_iff lam P W u w).mpr hm
+    exact hw (hu (by rw [he, map_zero]))
+
+/-- Real separating multiplier, with nonrationality if the testing
+space is nonzero. The real-line constraint is explicit. -/
+theorem exists_real_referential_separator (hSix : SixExponentials)
+    (lam : ℂ) (hlam0 : lam ≠ 0) (hlam : lam ∈ LogAlg)
+    (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ P] [FiniteDimensional ℚ W]
+    (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
+    (hWnot : lam ∉ W)
+    (hdim : finrank ℚ W + 2 ≤ finrank ℚ P ∨
+      (lam ∉ P ∧ finrank ℚ W + 1 ≤ finrank ℚ P))
+    (hreal : ∀ u : P, ∃ t : ℝ, (u : ℂ) / lam = (t : ℂ))
+    (hne : ∃ w : W, w ≠ 0) :
+    ∃ t : ℝ, (t : ℂ) * lam ∈ LogAlg ∧
+      (∀ w : W, w ≠ 0 → (t : ℂ) * (w : ℂ) ∉ LogAlg) ∧
+      ∀ q : ℚ, (t : ℂ) ≠ (q : ℂ) := by
+  obtain ⟨u, ha, hr⟩ := exists_referential_separator hSix lam hlam0 hlam
+    P W hP hW hWnot hdim
+  obtain ⟨t, ht⟩ := hreal u
+  rw [ht] at ha hr
+  refine ⟨t, ha, hr, ?_⟩
+  intro q hq
+  obtain ⟨w, hw⟩ := hne
+  apply hr w hw
+  rw [hq]
+  exact logAlg_rat_smul q (w : ℂ) (hW w.property)
+
+end ReferentialSeparation
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -546,3 +714,8 @@ end RRT
 #print axioms RRT.mem_compatibilitySubmodule
 #print axioms RRT.compatible_finite_subspace_rank_le_two
 #print axioms RRT.referentialEvaluation_eq_zero_iff
+#print axioms RRT.normalized_pair_independent
+#print axioms RRT.compatible_finite_subspace_rank_le_one
+#print axioms RRT.referentialEvaluation_kernel_bounds
+#print axioms RRT.exists_referential_separator
+#print axioms RRT.exists_real_referential_separator

@@ -61,6 +61,11 @@ jobs:
               "RRT.mem_compatibilitySubmodule",
               "RRT.compatible_finite_subspace_rank_le_two",
               "RRT.referentialEvaluation_eq_zero_iff",
+              "RRT.normalized_pair_independent",
+              "RRT.compatible_finite_subspace_rank_le_one",
+              "RRT.referentialEvaluation_kernel_bounds",
+              "RRT.exists_referential_separator",
+              "RRT.exists_real_referential_separator",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()
