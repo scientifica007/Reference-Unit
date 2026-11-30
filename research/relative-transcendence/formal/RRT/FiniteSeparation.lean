@@ -1614,6 +1614,142 @@ theorem exists_explicit_integer_log_candidate
 
 end ExplicitLogarithmCandidates
 
+section PrimeLogarithmIndependence
+
+/-- Integer powers multiply the rational p-adic valuation, including
+negative exponents. -/
+theorem rational_valuation_zpow (p : ℕ) [Fact p.Prime]
+    (x : ℚ) (hx : x ≠ 0) (z : ℤ) :
+    padicValRat p (x ^ z) = z * padicValRat p x := by
+  cases z with
+  | ofNat n =>
+    rw [zpow_natCast, padicValRat.pow hx]
+  | negSucc n =>
+    rw [zpow_negSucc, padicValRat.inv, padicValRat.pow hx]
+    push_cast
+    ring
+
+/-- A finite nonzero rational product has additive valuation. -/
+theorem rational_valuation_prod {ι : Type*} (p : ℕ) [Fact p.Prime]
+    (s : Finset ι) (x : ι → ℚ) (hx : ∀ i ∈ s, x i ≠ 0) :
+    padicValRat p (∏ i ∈ s, x i) = ∑ i ∈ s, padicValRat p (x i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [padicValRat.one]
+  | @insert i s hi ih =>
+    rw [Finset.prod_insert hi, Finset.sum_insert hi,
+      padicValRat.mul (hx i (Finset.mem_insert_self i s))
+        (Finset.prod_ne_zero_iff.mpr (fun j hj => hx j (Finset.mem_insert_of_mem hj))),
+      ih (fun j hj => hx j (Finset.mem_insert_of_mem hj))]
+
+/-- An integer relation among positive rational logarithms gives the
+corresponding integer relation among their prime valuations. -/
+theorem integer_log_relation_valuation {ι : Type*} [Fintype ι]
+    (p : ℕ) [Fact p.Prime] (x : ι → ℚ) (hx : ∀ i, 0 < x i)
+    (c : ι → ℤ)
+    (h : ∑ i, (c i : ℝ) * Real.log (x i : ℝ) = 0) :
+    ∑ i, c i * padicValRat p (x i) = 0 := by
+  let y : ℚ := ∏ i, x i ^ c i
+  have hy : 0 < y := by
+    apply Finset.prod_pos
+    intro i _
+    exact zpow_pos (hx i) _
+  have hcast : (y : ℝ) = ∏ i, (x i : ℝ) ^ c i := by
+    dsimp [y]
+    push_cast
+    rfl
+  have hlog : Real.log (y : ℝ) = 0 := by
+    rw [hcast, Real.log_prod]
+    · simpa only [Real.log_zpow] using h
+    · intro i _
+      exact zpow_ne_zero _ (by exact_mod_cast (hx i).ne')
+  have hy1 : y = 1 := by
+    have he := Real.eq_one_of_pos_of_log_eq_zero (show (0 : ℝ) < (y : ℝ) by exact_mod_cast hy) hlog
+    exact_mod_cast he
+  have hval : padicValRat p y = ∑ i, c i * padicValRat p (x i) := by
+    dsimp [y]
+    rw [rational_valuation_prod p Finset.univ (fun i => x i ^ c i)
+      (fun i _ => zpow_ne_zero _ (hx i).ne')]
+    apply Finset.sum_congr rfl
+    intro i _
+    exact rational_valuation_zpow p (x i) (hx i).ne' (c i)
+  rw [hy1, padicValRat.one] at hval
+  exact hval.symm
+
+/-- Clear all denominators in a rational logarithmic relation, apply
+integer valuations, and divide by the common nonzero denominator. -/
+theorem rational_log_relation_valuation {ι : Type*} [Fintype ι]
+    (p : ℕ) [Fact p.Prime] (x : ι → ℚ) (hx : ∀ i, 0 < x i)
+    (c : ι → ℚ)
+    (h : ∑ i, (c i : ℝ) * Real.log (x i : ℝ) = 0) :
+    ∑ i, c i * (padicValRat p (x i) : ℚ) = 0 := by
+  classical
+  let D : ℕ := ∏ i, (c i).den
+  let E : ι → ℕ := fun i => ∏ j ∈ Finset.univ.erase i, (c j).den
+  let z : ι → ℤ := fun i => (E i : ℤ) * (c i).num
+  have hD0 : D ≠ 0 := Finset.prod_ne_zero_iff.mpr (fun i _ => (c i).den_nz)
+  have hD (i : ι) : E i * (c i).den = D :=
+    Finset.prod_erase_mul Finset.univ (fun j => (c j).den) (Finset.mem_univ i)
+  have hz (i : ι) : (z i : ℚ) = (D : ℚ) * c i := by
+    change (((E i : ℤ) * (c i).num : ℤ) : ℚ) = (D : ℚ) * c i
+    have hc : c i = ((c i).num : ℚ) / ((c i).den : ℚ) := by
+      simpa only [Rat.cast_id] using (Rat.cast_def (K := ℚ) (c i))
+    rw [← hD i]
+    push_cast
+    conv_rhs => rw [hc]
+    have hd : ((c i).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (c i).den_nz
+    field_simp [hd]
+  have hzR (i : ι) : (z i : ℝ) = (D : ℝ) * (c i : ℝ) := by
+    exact_mod_cast hz i
+  have hrel : ∑ i, (z i : ℝ) * Real.log (x i : ℝ) = 0 := by
+    simp only [hzR, mul_assoc, ← Finset.mul_sum, h, mul_zero]
+  have hval := integer_log_relation_valuation p x hx z hrel
+  have hvalQ : ∑ i, (z i : ℚ) * (padicValRat p (x i) : ℚ) = 0 := by
+    exact_mod_cast hval
+  simp only [hz, mul_assoc, ← Finset.mul_sum] at hvalQ
+  exact (mul_eq_zero.mp hvalQ).resolve_left (Nat.cast_ne_zero.mpr hD0)
+
+/-- Distinct prime logarithms are rationally independent. -/
+theorem distinct_prime_logs_independent {ι : Type*} [Fintype ι]
+    (p : ι → ℕ) (hp : ∀ i, (p i).Prime) (hinj : Function.Injective p) :
+    LinearIndependent ℚ (fun i => (Real.log (p i : ℝ) : ℂ)) := by
+  classical
+  rw [Fintype.linearIndependent_iff]
+  intro c h i
+  change ∑ j, (c j : ℂ) * (Real.log (p j : ℝ) : ℂ) = 0 at h
+  have hR : ∑ j, (c j : ℝ) * Real.log (p j : ℝ) = 0 := by
+    exact_mod_cast h
+  letI : Fact (p i).Prime := ⟨hp i⟩
+  let x : ι → ℚ := fun j => p j
+  have hx (j : ι) : 0 < x j := by
+    exact_mod_cast (hp j).pos
+  have hlog : ∑ j, (c j : ℝ) * Real.log (x j : ℝ) = 0 := by
+    simpa [x] using hR
+  have hv := rational_log_relation_valuation (p i) x hx c hlog
+  have hdiag (j : ι) : padicValRat (p i) (x j) = if i = j then 1 else 0 := by
+    by_cases hij : i = j
+    · subst j
+      simpa only [x, if_pos rfl] using padicValRat.self (hp i).one_lt
+    · have hne : p i ≠ p j := fun he => hij (hinj he)
+      have hcop : Nat.Coprime (p i) (p j) := (Nat.coprime_primes (hp i) (hp j)).mpr hne
+      have hnd : ¬ p i ∣ p j := (hp i).coprime_iff_not_dvd.mp hcop
+      rw [if_neg hij]
+      change padicValRat (p i) (p j : ℚ) = 0
+      rw [padicValRat.of_nat, padicValNat.eq_zero_of_not_dvd hnd]
+      rfl
+  have hs : ∑ j, c j * (padicValRat (p i) (x j) : ℚ) = c i := by
+    rw [Finset.sum_eq_single i]
+    · rw [hdiag i, if_pos rfl]
+      simp
+    · intro j _ hj
+      rw [hdiag j, if_neg (Ne.symm hj)]
+      simp
+    · intro hi
+      exact False.elim (hi (Finset.mem_univ i))
+  exact hs.symm.trans hv
+
+end PrimeLogarithmIndependence
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -1671,3 +1807,8 @@ end RRT
 #print axioms RRT.integerCandidateBase_gt_one
 #print axioms RRT.quadraticCandidate_log_formula
 #print axioms RRT.exists_explicit_integer_log_candidate
+#print axioms RRT.rational_valuation_zpow
+#print axioms RRT.rational_valuation_prod
+#print axioms RRT.integer_log_relation_valuation
+#print axioms RRT.rational_log_relation_valuation
+#print axioms RRT.distinct_prime_logs_independent

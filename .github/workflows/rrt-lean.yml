@@ -95,6 +95,11 @@ jobs:
               "RRT.integerCandidateBase_gt_one",
               "RRT.quadraticCandidate_log_formula",
               "RRT.exists_explicit_integer_log_candidate",
+              "RRT.rational_valuation_zpow",
+              "RRT.rational_valuation_prod",
+              "RRT.integer_log_relation_valuation",
+              "RRT.rational_log_relation_valuation",
+              "RRT.distinct_prime_logs_independent",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()
