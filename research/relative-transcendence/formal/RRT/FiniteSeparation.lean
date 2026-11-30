@@ -1758,6 +1758,133 @@ theorem distinct_prime_logs_independent {ι : Type*} [Fintype ι]
 
 end PrimeLogarithmIndependence
 
+section NumberFieldNormRelations
+
+/-- A common positive denominator for a finite rational family. -/
+theorem exists_integer_scaled_coefficients {ι : Type*} [Fintype ι]
+    (c : ι → ℚ) : ∃ D : ℕ, D ≠ 0 ∧ ∃ z : ι → ℤ,
+      ∀ i, (z i : ℚ) = (D : ℚ) * c i := by
+  classical
+  let D : ℕ := ∏ i, (c i).den
+  let E : ι → ℕ := fun i => ∏ j ∈ Finset.univ.erase i, (c j).den
+  let z : ι → ℤ := fun i => (E i : ℤ) * (c i).num
+  have hD0 : D ≠ 0 := Finset.prod_ne_zero_iff.mpr (fun i _ => (c i).den_nz)
+  have hD (i : ι) : E i * (c i).den = D :=
+    Finset.prod_erase_mul Finset.univ (fun j => (c j).den) (Finset.mem_univ i)
+  have hz (i : ι) : (z i : ℚ) = (D : ℚ) * c i := by
+    change (((E i : ℤ) * (c i).num : ℤ) : ℚ) = (D : ℚ) * c i
+    have hc : c i = ((c i).num : ℚ) / ((c i).den : ℚ) := by
+      simpa only [Rat.cast_id] using (Rat.cast_def (K := ℚ) (c i))
+    have hd : ((c i).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (c i).den_nz
+    have hcancel : ((c i).den : ℚ) * c i = ((c i).num : ℚ) := by
+      calc
+        ((c i).den : ℚ) * c i =
+            ((c i).den : ℚ) * (((c i).num : ℚ) / ((c i).den : ℚ)) :=
+          congrArg (fun v : ℚ => ((c i).den : ℚ) * v) hc
+        _ = ((c i).num : ℚ) := by
+          rw [mul_comm, div_mul_cancel₀ _ hd]
+    rw [← hD i]
+    push_cast
+    rw [mul_assoc, hcancel]
+  exact ⟨D, hD0, z, hz⟩
+
+/-- An integral logarithmic relation in a field embedded in the reals
+is a multiplicative identity in that field. -/
+theorem integer_log_relation_field_product {ι K : Type*} [Fintype ι] [Field K]
+    (e : K →+* ℝ) (x : ι → K) (hx : ∀ i, 0 < e (x i))
+    (c : ι → ℤ)
+    (h : ∑ i, (c i : ℝ) * Real.log (e (x i)) = 0) :
+    ∏ i, x i ^ c i = 1 := by
+  have hpos : 0 < ∏ i, (e (x i)) ^ c i := by
+    apply Finset.prod_pos
+    intro i _
+    exact zpow_pos (hx i) _
+  have hlog : Real.log (∏ i, (e (x i)) ^ c i) = 0 := by
+    rw [Real.log_prod]
+    · simpa only [Real.log_zpow] using h
+    · intro i _
+      exact zpow_ne_zero _ (hx i).ne'
+  apply e.injective
+  rw [map_prod, map_one]
+  simp only [map_zpow₀]
+  exact Real.eq_one_of_pos_of_log_eq_zero hpos hlog
+
+/-- Integer logarithmic relations induce relations between the
+prime valuations of the field norms. No sign restriction on a norm
+is required. -/
+theorem integer_log_relation_norm_valuation {ι K : Type*}
+    [Fintype ι] [Field K] [Algebra ℚ K] [FiniteDimensional ℚ K]
+    (p : ℕ) [Fact p.Prime]
+    (e : K →+* ℝ) (x : ι → K) (hx : ∀ i, 0 < e (x i))
+    (c : ι → ℤ)
+    (h : ∑ i, (c i : ℝ) * Real.log (e (x i)) = 0) :
+    ∑ i, c i * padicValRat p (Algebra.norm ℚ (x i)) = 0 := by
+  let N : K →*₀ ℚ :=
+    { toFun := Algebra.norm ℚ
+      map_one' := map_one (Algebra.norm ℚ)
+      map_mul' := map_mul (Algebra.norm ℚ)
+      map_zero' := Algebra.norm_zero }
+  have hprod := integer_log_relation_field_product e x hx c h
+  have hnorm : ∏ i, N (x i) ^ c i = 1 := by
+    have he := congrArg N hprod
+    rw [map_prod, map_one] at he
+    simpa only [map_zpow₀] using he
+  have hn (i : ι) : N (x i) ≠ 0 := by
+    change Algebra.norm ℚ (x i) ≠ 0
+    apply Algebra.norm_ne_zero_iff.mpr
+    intro he
+    have hp := hx i
+    rw [he, map_zero] at hp
+    exact (lt_irrefl 0) hp
+  have hval := congrArg (padicValRat p) hnorm
+  rw [rational_valuation_prod p Finset.univ (fun i => N (x i) ^ c i)
+    (fun i _ => zpow_ne_zero _ (hn i)), padicValRat.one] at hval
+  calc
+    (∑ i, c i * padicValRat p (Algebra.norm ℚ (x i))) =
+        ∑ i, padicValRat p (N (x i) ^ c i) := by
+          apply Finset.sum_congr rfl
+          intro i _
+          exact (rational_valuation_zpow p (N (x i)) (hn i) (c i)).symm
+    _ = 0 := hval
+
+/-- Rational logarithmic relations descend to rational linear
+relations in the prime valuations of field norms. -/
+theorem rational_log_relation_norm_valuation {ι K : Type*}
+    [Fintype ι] [Field K] [Algebra ℚ K] [FiniteDimensional ℚ K]
+    (p : ℕ) [Fact p.Prime]
+    (e : K →+* ℝ) (x : ι → K) (hx : ∀ i, 0 < e (x i))
+    (c : ι → ℚ)
+    (h : ∑ i, (c i : ℝ) * Real.log (e (x i)) = 0) :
+    ∑ i, c i * (padicValRat p (Algebra.norm ℚ (x i)) : ℚ) = 0 := by
+  obtain ⟨D, hD, z, hz⟩ := exists_integer_scaled_coefficients c
+  have hzR (i : ι) : (z i : ℝ) = (D : ℝ) * (c i : ℝ) := by
+    exact_mod_cast hz i
+  have hrel : ∑ i, (z i : ℝ) * Real.log (e (x i)) = 0 := by
+    simp only [hzR, mul_assoc, ← Finset.mul_sum, h, mul_zero]
+  have hval := integer_log_relation_norm_valuation p e x hx z hrel
+  have hvalQ : ∑ i, (z i : ℚ) * (padicValRat p (Algebra.norm ℚ (x i)) : ℚ) = 0 := by
+    exact_mod_cast hval
+  simp only [hz, mul_assoc, ← Finset.mul_sum] at hvalQ
+  exact (mul_eq_zero.mp hvalQ).resolve_left (Nat.cast_ne_zero.mpr hD)
+
+/-- Rational scalar primes have the expected diagonal valuations
+after taking the norm from a finite extension. -/
+theorem prime_scalar_norm_valuation {K : Type*} [Field K] [Algebra ℚ K]
+    [FiniteDimensional ℚ K] (p q : ℕ) [Fact p.Prime]
+    (hq : q.Prime) :
+    padicValRat p (Algebra.norm ℚ (algebraMap ℚ K (q : ℚ))) =
+      if p = q then (finrank ℚ K : ℤ) else 0 := by
+  rw [Algebra.norm_algebraMap, padicValRat.pow (Nat.cast_ne_zero.mpr hq.ne_zero)]
+  by_cases he : p = q
+  · subst q
+    rw [if_pos rfl, padicValRat.self hq.one_lt, mul_one]
+  · have hp : p.Prime := Fact.out
+    have hnd : ¬ p ∣ q := hp.coprime_iff_not_dvd.mp ((Nat.coprime_primes hp hq).mpr he)
+    rw [if_neg he, padicValRat.of_nat, padicValNat.eq_zero_of_not_dvd hnd]
+    simp
+
+end NumberFieldNormRelations
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -1820,3 +1947,8 @@ end RRT
 #print axioms RRT.integer_log_relation_valuation
 #print axioms RRT.rational_log_relation_valuation
 #print axioms RRT.distinct_prime_logs_independent
+#print axioms RRT.exists_integer_scaled_coefficients
+#print axioms RRT.integer_log_relation_field_product
+#print axioms RRT.integer_log_relation_norm_valuation
+#print axioms RRT.rational_log_relation_norm_valuation
+#print axioms RRT.prime_scalar_norm_valuation
