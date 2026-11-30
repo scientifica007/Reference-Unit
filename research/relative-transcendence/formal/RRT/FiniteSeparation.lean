@@ -1429,12 +1429,14 @@ theorem exists_real_quadratic_candidate_finset (hSix : SixExponentials)
     · have he : (g u : ℂ) = u / lam := (eq_div_iff hlam0).mpr (hg u hu)
       rw [he]
       exact hr
-    · apply separator_nonrational W hW _ (g u : ℂ)
-      · let i : Fin (finrank ℚ W) := ⟨0, by omega⟩
+    · have hneW : ∃ w : W, w ≠ 0 := by
+        let i : Fin (finrank ℚ W) := ⟨0, by omega⟩
         exact ⟨(Module.finBasis ℚ W) i, (Module.finBasis ℚ W).ne_zero i⟩
-      · have he : (g u : ℂ) = u / lam := (eq_div_iff hlam0).mpr (hg u hu)
+      have hreject : ∀ w : W, w ≠ 0 → (g u : ℂ) * (w : ℂ) ∉ LogAlg := by
+        have he : (g u : ℂ) = u / lam := (eq_div_iff hlam0).mpr (hg u hu)
         rw [he]
         exact hr
+      exact separator_nonrational W hW hneW (g u : ℂ) hreject
 
 /-- The real quadratic list contains a transcendental separating
 multiplier, under the two classical transcendence-theory inputs. -/
