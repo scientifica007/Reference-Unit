@@ -90,6 +90,11 @@ jobs:
               "RRT.separator_nonrational",
               "RRT.exists_real_quadratic_candidate_finset",
               "RRT.exists_transcendental_quadratic_candidate_finset",
+              "RRT.positive_algebraic_real_log_mem",
+              "RRT.positive_nat_log_mem",
+              "RRT.integerCandidateBase_gt_one",
+              "RRT.quadraticCandidate_log_formula",
+              "RRT.exists_explicit_integer_log_candidate",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()

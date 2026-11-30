@@ -3,7 +3,7 @@
 > **أنت الآن في الفرع البحثي RRT — التسامي العلائقي وتوافق المرجعيات البنائية.**  
 > هذا الفرع متخصص في تغير التصنيف العددي عند الترجمة بين المرجعيات وحدود توافقها، وليس استئنافًا للمسار الرئيسي أو RANW.  
 > **ابدأ هنا:** [الميثاق والاختصاص](research/relative-transcendence/CHARTER.md) · [التوثيق الرياضي](research/relative-transcendence/README.md) · [بطاقة الاستئناف لأي باحث أو ذكاء اصطناعي](research/relative-transcendence/HANDOFF.md).  
-> آخر دراسة RRT-11: [الأمثلية والقائمة التربيعية والشهادات](research/relative-transcendence/RRT_11_OPTIMALITY_AND_CERTIFICATES.md). بدأ [FV-RRT-01-A](research/relative-transcendence/FV_RRT_01.md)؛ ستة وأربعون تصريحًا Lean متحققًا صوريًا ضمن فروضها، منها القائمة التربيعية العامة؛ أربعة أهداف للقائمة الحقيقية وتسامي الشاهد تنتظر التحقق.
+> آخر دراسة RRT-11: [الأمثلية والقائمة التربيعية والشهادات](research/relative-transcendence/RRT_11_OPTIMALITY_AND_CERTIFICATES.md). بدأ [FV-RRT-01-A](research/relative-transcendence/FV_RRT_01.md)؛ خمسون تصريحًا Lean متحققًا صوريًا ضمن فروضها، منها القائمة الحقيقية والشاهد المتسامي؛ خمسة أهداف للصيغة اللوغاريتمية الصريحة تنتظر التحقق.
 
 <div dir="rtl">
 

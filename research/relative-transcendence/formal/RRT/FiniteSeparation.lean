@@ -1460,6 +1460,159 @@ theorem exists_transcendental_quadratic_candidate_finset
 
 end RealTranscendentalCandidates
 
+section ExplicitLogarithmCandidates
+
+theorem positive_algebraic_real_log_mem (a : ℝ) (ha : 0 < a)
+    (halg : IsAlgebraic ℚ (a : ℂ)) :
+    (Real.log a : ℂ) ∈ LogAlg := by
+  change IsAlgebraic ℚ (Complex.exp (Real.log a : ℂ))
+  rw [← Complex.ofReal_exp, Real.exp_log ha]
+  exact halg
+
+theorem positive_nat_log_mem (n : ℕ) (hn : 0 < n) :
+    (Real.log (n : ℝ) : ℂ) ∈ LogAlg := by
+  apply positive_algebraic_real_log_mem
+  · exact_mod_cast hn
+  · simpa using (isAlgebraic_algebraMap (R := ℚ) (A := ℂ) (n : ℚ))
+
+/-- The explicit integer bases behind the quadratic logarithmic family.
+Primality is not needed for this definition. -/
+def integerCandidateBase (d : ℕ) (p : Fin (d + 1) → ℕ) :
+    (Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) → ℕ
+  | Sum.inl i => p i
+  | Sum.inr (j, q) => p 0 * p j.succ ^ (q.val + 1)
+
+theorem integerCandidateBase_gt_one (d : ℕ) (p : Fin (d + 1) → ℕ)
+    (hp : ∀ i, 1 < p i) (i : Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) :
+    1 < integerCandidateBase d p i := by
+  rcases i with i | ⟨j, q⟩
+  · exact hp i
+  · change 1 < p 0 * p j.succ ^ (q.val + 1)
+    have hpow : 0 < p j.succ ^ (q.val + 1) := pow_pos (by have := hp j.succ; omega) _
+    calc
+      1 < p 0 := hp 0
+      _ ≤ p 0 * p j.succ ^ (q.val + 1) := by
+        simpa only [mul_one] using Nat.mul_le_mul_left (p 0) (show 1 ≤ p j.succ ^ (q.val + 1) by omega)
+
+/-- Identify the abstract basis family with logarithms of explicit
+positive integer products. -/
+theorem quadraticCandidate_log_formula (d : ℕ) (p : Fin (d + 1) → ℕ)
+    (hp : ∀ i, 1 < p i) (P : Submodule ℚ ℂ)
+    (b : Basis (Fin (d + 1)) ℚ P)
+    (hb : ∀ i, (b i : ℂ) = (Real.log (p i : ℝ) : ℂ))
+    (i : Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) :
+    ((quadraticCandidate (P := ↥P) d b i : ↥P) : ℂ) =
+      (Real.log (integerCandidateBase d p i : ℝ) : ℂ) := by
+  rcases i with i | ⟨j, q⟩
+  · exact hb i
+  · change (b 0 : ℂ) + (((q.val + 1 : ℕ) : ℚ) • (b j.succ : ℂ)) =
+      (Real.log ((p 0 * p j.succ ^ (q.val + 1) : ℕ) : ℝ) : ℂ)
+    rw [hb 0, hb j.succ, Nat.cast_mul, Nat.cast_pow]
+    have h0 : (p 0 : ℝ) ≠ 0 := by
+      exact_mod_cast (show p 0 ≠ 0 by have := hp 0; omega)
+    have hj : (p j.succ : ℝ) ≠ 0 := by
+      exact_mod_cast (show p j.succ ≠ 0 by have := hp j.succ; omega)
+    rw [Real.log_mul h0 (pow_ne_zero _ hj), Real.log_pow,
+      Complex.ofReal_add, Complex.ofReal_mul]
+    change ((Real.log (p 0 : ℝ) : ℂ) + ((q.val + 1 : ℕ) : ℂ) * (Real.log (p j.succ : ℝ) : ℂ)) = _
+    push_cast
+
+/-- Explicit log_a(p_i) and log_a(p_0 p_j^q) candidates from independent
+integer logarithms outside the bridge line. The arithmetic independence
+and bridge exclusion are explicit premises. -/
+theorem exists_explicit_integer_log_candidate
+    (hSix : SixExponentials) (hGS : GelfondSchneider)
+    (a : ℝ) (ha : 0 < a) (ha1 : a ≠ 1)
+    (halg : IsAlgebraic ℚ (a : ℂ))
+    (W : Submodule ℚ ℂ) [FiniteDimensional ℚ W]
+    (hW : W ≤ logAlgSubmodule)
+    (hWnot : (Real.log a : ℂ) ∉ W)
+    (p : Fin (finrank ℚ W + 1) → ℕ)
+    (hp : ∀ i, 1 < p i)
+    (hli : LinearIndependent ℚ (fun i => (Real.log (p i : ℝ) : ℂ)))
+    (hnot : (Real.log a : ℂ) ∉
+      Submodule.span ℚ (Set.range (fun i => (Real.log (p i : ℝ) : ℂ)))) :
+    let d := finrank ℚ W
+    let t := fun i : Fin (d + 1) ⊕ (Fin d × Fin (d - 1)) =>
+      Real.log (integerCandidateBase d p i : ℝ) / Real.log a
+    Function.Injective t ∧
+      (∀ i, (t i : ℂ) * (Real.log a : ℂ) ∈ LogAlg ∧
+        Transcendental ℚ (t i : ℂ)) ∧
+      ∃ i, ∀ w : W, w ≠ 0 → (t i : ℂ) * (w : ℂ) ∉ LogAlg := by
+  classical
+  dsimp only
+  let d := finrank ℚ W
+  let lam : ℂ := Real.log a
+  let v : Fin (d + 1) → ℂ := fun i => Real.log (p i : ℝ)
+  let P := Submodule.span ℚ (Set.range v)
+  let b : Basis (Fin (d + 1)) ℚ P := Basis.span hli
+  have hdim : finrank ℚ P = d + 1 := by
+    change finrank ℚ (Submodule.span ℚ (Set.range v)) = d + 1
+    rw [finrank_span_eq_card hli, Fintype.card_fin]
+  letI : FiniteDimensional ℚ P := FiniteDimensional.of_finrank_eq_succ hdim
+  have hlam0 : lam ≠ 0 := by
+    change (Real.log a : ℂ) ≠ 0
+    exact_mod_cast (Real.log_ne_zero_of_pos_of_ne_one ha ha1)
+  have hlam : lam ∈ LogAlg := positive_algebraic_real_log_mem a ha halg
+  have hP : P ≤ logAlgSubmodule := by
+    apply Submodule.span_le.mpr
+    rintro z ⟨i, rfl⟩
+    exact positive_nat_log_mem (p i) (by have := hp i; omega)
+  let t : (Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) → ℝ :=
+    fun i => Real.log (integerCandidateBase d p i : ℝ) / Real.log a
+  have hformula (i : Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) :
+      ((quadraticCandidate (P := ↥P) d b i : ↥P) : ℂ) = (Real.log (integerCandidateBase d p i : ℝ) : ℂ) :=
+    quadraticCandidate_log_formula d p hp P b (fun j => Basis.span_apply hli j) i
+  have ht (i : Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) :
+      (t i : ℂ) * lam = ((quadraticCandidate (P := ↥P) d b i : ↥P) : ℂ) := by
+    change ((Real.log (integerCandidateBase d p i : ℝ) / Real.log a : ℝ) : ℂ) * lam = _
+    rw [Complex.ofReal_div]
+    change ((Real.log (integerCandidateBase d p i : ℝ) : ℂ) / lam) * lam = _
+    rw [div_mul_cancel₀ _ hlam0, hformula]
+  have hnonzero (i : Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) :
+      ((quadraticCandidate (P := ↥P) d b i : ↥P) : ℂ) ≠ 0 := by
+    rw [hformula]
+    have hpos : (1 : ℝ) < (integerCandidateBase d p i : ℝ) := by
+      exact_mod_cast integerCandidateBase_gt_one d p hp i
+    exact_mod_cast (Real.log_pos hpos).ne'
+  change Function.Injective t ∧
+    (∀ i, (t i : ℂ) * lam ∈ LogAlg ∧ Transcendental ℚ (t i : ℂ)) ∧
+    ∃ i, ∀ w : W, w ≠ 0 → (t i : ℂ) * (w : ℂ) ∉ LogAlg
+  refine ⟨?_, ?_, ?_⟩
+  · intro i j he
+    apply quadraticCandidate_injective d b
+    apply Subtype.ext
+    rw [← ht i, ← ht j, he]
+  · intro i
+    have hacc : (t i : ℂ) * lam ∈ LogAlg := by
+      rw [ht]
+      exact hP (quadraticCandidate d b i).property
+    refine ⟨hacc, logAlg_irrational_multiplier_transcendental hGS lam
+      (t i : ℂ) hlam0 hlam hacc ?_⟩
+    intro q hq
+    have he : q • lam = ((quadraticCandidate (P := ↥P) d b i : ↥P) : ℂ) := by
+      have hh := ht i
+      rw [hq] at hh
+      exact hh
+    have hm : q • lam ∈ P := by
+      rw [he]
+      exact (quadraticCandidate d b i).property
+    by_cases hq0 : q = 0
+    · rw [hq0, zero_smul] at he
+      exact hnonzero i he.symm
+    · have hh := P.smul_mem q⁻¹ hm
+      rw [smul_smul, inv_mul_cancel₀ hq0, one_smul] at hh
+      exact hnot hh
+  · obtain ⟨i, hi⟩ := exists_quadratic_referential_candidate hSix lam hlam0 hlam
+      P W hP hW hnot hWnot b
+    have he : (t i : ℂ) = ((quadraticCandidate (P := ↥P) d b i : ↥P) : ℂ) / lam :=
+      (eq_div_iff hlam0).mpr (ht i)
+    refine ⟨i, ?_⟩
+    rw [he]
+    exact hi.2
+
+end ExplicitLogarithmCandidates
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -1512,3 +1665,8 @@ end RRT
 #print axioms RRT.separator_nonrational
 #print axioms RRT.exists_real_quadratic_candidate_finset
 #print axioms RRT.exists_transcendental_quadratic_candidate_finset
+#print axioms RRT.positive_algebraic_real_log_mem
+#print axioms RRT.positive_nat_log_mem
+#print axioms RRT.integerCandidateBase_gt_one
+#print axioms RRT.quadraticCandidate_log_formula
+#print axioms RRT.exists_explicit_integer_log_candidate
