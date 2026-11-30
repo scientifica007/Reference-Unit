@@ -66,6 +66,12 @@ jobs:
               "RRT.referentialEvaluation_kernel_bounds",
               "RRT.exists_referential_separator",
               "RRT.exists_real_referential_separator",
+              "RRT.pencilPolynomial_eval_det",
+              "RRT.pencilPolynomial_entry_degree",
+              "RRT.pencilPolynomial_det_degree",
+              "RRT.pencilPolynomial_det_top_coeff",
+              "RRT.pencilPolynomial_singular_degree",
+              "RRT.zero_column_pencil_finite_rank_step",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()

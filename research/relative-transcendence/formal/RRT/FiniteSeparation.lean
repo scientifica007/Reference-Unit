@@ -691,6 +691,114 @@ theorem exists_real_referential_separator (hSix : SixExponentials)
 
 end ReferentialSeparation
 
+section QuantitativePencil
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+
+/-- Polynomial matrix pencil over the rationals. -/
+def pencilPolynomial (A B : Matrix ι ι ℚ) : Matrix ι ι (Polynomial ℚ) :=
+  Matrix.of fun i j => Polynomial.C (A i j) + Polynomial.X * Polynomial.C (B i j)
+
+theorem pencilPolynomial_eval_det (A B : Matrix ι ι ℚ) (q : ℚ) :
+    (pencilPolynomial A B).det.eval q = (A + q • B).det := by
+  change (Polynomial.evalRingHom q) (pencilPolynomial A B).det = _
+  rw [RingHom.map_det]
+  apply congrArg Matrix.det
+  ext i j
+  change Polynomial.eval q (Polynomial.C (A i j) +
+    Polynomial.X * Polynomial.C (B i j)) = _
+  simp [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+  exact mul_comm (B i j) q
+
+theorem pencilPolynomial_entry_degree (A B : Matrix ι ι ℚ) (i j : ι) :
+    ((pencilPolynomial A B) i j).natDegree ≤ 1 := by
+  change (Polynomial.C (A i j) + Polynomial.X * Polynomial.C (B i j)).natDegree ≤ 1
+  apply (Polynomial.natDegree_add_le _ _).trans
+  apply max_le
+  · simp
+  · exact Polynomial.natDegree_mul_le.trans (by simp)
+
+theorem pencilPolynomial_det_degree (A B : Matrix ι ι ℚ) :
+    (pencilPolynomial A B).det.natDegree ≤ Fintype.card ι := by
+  classical
+  rw [Matrix.det_apply]
+  apply Polynomial.natDegree_sum_le_of_forall_le
+  intro s _
+  have h : (∏ i : ι, pencilPolynomial A B (s i) i).natDegree ≤ Fintype.card ι := by
+    refine (Polynomial.natDegree_prod_le Finset.univ _).trans ?_
+    calc
+      _ ≤ ∑ _i : ι, (1 : ℕ) :=
+        Finset.sum_le_sum (fun i _ => pencilPolynomial_entry_degree A B (s i) i)
+      _ = _ := by simp
+  rw [Units.smul_def]
+  change (((Equiv.Perm.sign s : ℤˣ) : ℤ) •
+    ∏ i : ι, pencilPolynomial A B (s i) i).natDegree ≤ Fintype.card ι
+  have he : (((Equiv.Perm.sign s : ℤˣ) : ℤ) •
+      ∏ i : ι, pencilPolynomial A B (s i) i) =
+      (Polynomial.C (((Equiv.Perm.sign s : ℤˣ) : ℤ) : ℚ)) *
+        ∏ i : ι, pencilPolynomial A B (s i) i := by
+    simp [zsmul_eq_mul]
+  rw [he]
+  exact (Polynomial.natDegree_C_mul_le _ _).trans h
+
+/-- The highest potentially nonzero coefficient is the determinant of B. -/
+theorem pencilPolynomial_det_top_coeff (A B : Matrix ι ι ℚ) :
+    (pencilPolynomial A B).det.coeff (Fintype.card ι) = B.det := by
+  classical
+  rw [Matrix.det_apply, Matrix.det_apply B, Polynomial.finset_sum_coeff]
+  apply Finset.sum_congr rfl
+  intro s _
+  have h := Polynomial.coeff_prod_of_natDegree_le Finset.univ
+    (fun i : ι => pencilPolynomial A B (s i) i) 1
+    (fun i _ => pencilPolynomial_entry_degree A B (s i) i)
+  have hentry (i : ι) : (pencilPolynomial A B (s i) i).coeff 1 = B (s i) i := by
+    change (Polynomial.C (A (s i) i) + Polynomial.X * Polynomial.C (B (s i) i)).coeff 1 = _
+    simp [mul_comm (Polynomial.X : Polynomial ℚ) (Polynomial.C (B (s i) i)),
+      Polynomial.coeff_C_mul_X]
+  simp only [Finset.card_univ, mul_one, hentry] at h
+  rw [Units.smul_def, Units.smul_def, Polynomial.coeff_smul, h]
+
+/-- The determinant degree drops when the leading matrix is singular. -/
+theorem pencilPolynomial_singular_degree (A B : Matrix ι ι ℚ)
+    (hd : 1 ≤ Fintype.card ι) (hB : B.det = 0) :
+    (pencilPolynomial A B).det.natDegree ≤ Fintype.card ι - 1 := by
+  have hdeg := pencilPolynomial_det_degree A B
+  have hc := pencilPolynomial_det_top_coeff A B
+  rw [hB] at hc
+  apply Polynomial.natDegree_le_iff_coeff_eq_zero.mpr
+  intro n hn
+  by_cases he : n = Fintype.card ι
+  · rwa [he]
+  · exact Polynomial.coeff_eq_zero_of_natDegree_lt (by omega)
+
+/-- A zero-column replacement yields an admissible *integer* pencil
+parameter in 1,...,d-1, provided the leading matrix is singular. -/
+theorem zero_column_pencil_finite_rank_step
+    (A B : Matrix ι ι ℚ) (j : ι) (hd : 1 ≤ Fintype.card ι)
+    (hz : ∀ i, A i j = 0) (hB : B.det = 0)
+    (hreplace : (Matrix.of fun i k => if k = j then B i k else A i k).det ≠ 0) :
+    ∃ q : ℕ, 1 ≤ q ∧ q ≤ Fintype.card ι - 1 ∧ (A + (q : ℚ) • B).det ≠ 0 := by
+  let p := (pencilPolynomial A B).det
+  obtain ⟨q, _, hq⟩ := zero_column_pencil_rank_step A B j hz hreplace
+  have hp : p ≠ 0 := by
+    intro hh
+    have he := pencilPolynomial_eval_det A B q
+    change p.eval q = _ at he
+    rw [hh, Polynomial.eval_zero] at he
+    exact hq he.symm
+  have hdg : p.natDegree ≤ Fintype.card ι - 1 :=
+    pencilPolynomial_singular_degree A B hd hB
+  have hz0 : p.eval 0 = 0 := by
+    change (pencilPolynomial A B).det.eval 0 = 0
+    rw [pencilPolynomial_eval_det, zero_smul, add_zero]
+    exact Matrix.det_eq_zero_of_column_eq_zero j hz
+  obtain ⟨n, hn, hn', hne⟩ := nonzero_on_candidate_line (Fintype.card ι) hd p hp hdg hz0
+  refine ⟨n, hn, hn', ?_⟩
+  rw [← pencilPolynomial_eval_det]
+  exact hne
+
+end QuantitativePencil
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -719,3 +827,9 @@ end RRT
 #print axioms RRT.referentialEvaluation_kernel_bounds
 #print axioms RRT.exists_referential_separator
 #print axioms RRT.exists_real_referential_separator
+#print axioms RRT.pencilPolynomial_eval_det
+#print axioms RRT.pencilPolynomial_entry_degree
+#print axioms RRT.pencilPolynomial_det_degree
+#print axioms RRT.pencilPolynomial_det_top_coeff
+#print axioms RRT.pencilPolynomial_singular_degree
+#print axioms RRT.zero_column_pencil_finite_rank_step
