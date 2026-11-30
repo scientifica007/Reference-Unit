@@ -426,14 +426,14 @@ theorem logAlg_rat_smul (q : ℚ) (z : ℂ) (hz : z ∈ LogAlg) :
   have hd : (q.den : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr q.den_nz
   have he : (q.den : ℂ) * (q • z) = (q.num : ℂ) * z := by
     change (q.den : ℂ) * ((q : ℂ) * z) = (q.num : ℂ) * z
-    rw [← mul_assoc, Rat.cast_def, mul_div_assoc, mul_comm (q.den : ℂ) (q.num : ℂ),
-      mul_div_cancel_right₀ _ hd]
+    rw [← mul_assoc, Rat.cast_def]
+    rw [mul_comm (q.den : ℂ) ((q.num : ℂ) / (q.den : ℂ)), div_mul_cancel₀ _ hd]
   apply IsAlgebraic.of_pow q.den_pos
   rw [← Complex.exp_nat_mul, he, Complex.exp_int_mul]
   exact algebraic_integer_power hz q.num
 
 /-- The rational vector space of logarithms of nonzero algebraic numbers. -/
-def logAlgSubmodule : Submodule ℚ ℂ where
+noncomputable def logAlgSubmodule : Submodule ℚ ℂ where
   carrier := LogAlg
   zero_mem' := by
     change IsAlgebraic ℚ (Complex.exp 0)
@@ -460,7 +460,7 @@ theorem logAlg_nonzero_smul_iff (q : ℚ) (hq : q ≠ 0) (z : ℂ) :
   · exact logAlg_rat_smul q z
 
 /-- The logarithmic compatibility space V_s. -/
-def compatibilitySubmodule (s : ℂ) : Submodule ℚ ℂ :=
+noncomputable def compatibilitySubmodule (s : ℂ) : Submodule ℚ ℂ :=
   logAlgSubmodule ⊓ logAlgSubmodule.comap (LinearMap.mulLeft ℚ s)
 
 theorem mem_compatibilitySubmodule (s z : ℂ) :
@@ -493,7 +493,7 @@ theorem compatible_finite_subspace_rank_le_two (hSix : SixExponentials)
 
 /-- The bilinear evaluation map, with the quotient by algebraic logarithms.
 P and W need not themselves be spaces of logarithms for its definition. -/
-def referentialEvaluation (lam : ℂ) (P W : Submodule ℚ ℂ) :
+noncomputable def referentialEvaluation (lam : ℂ) (P W : Submodule ℚ ℂ) :
     P →ₗ[ℚ] W →ₗ[ℚ] (ℂ ⧸ logAlgSubmodule) :=
   LinearMap.mk₂ ℚ (fun u w => logAlgSubmodule.mkQ (((u : ℂ) / lam) * (w : ℂ)))
     (by
