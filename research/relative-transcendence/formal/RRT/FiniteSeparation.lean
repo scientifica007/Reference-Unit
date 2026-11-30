@@ -1191,12 +1191,12 @@ The loss of dimension is precisely one when the bridge belongs to it,
 and zero otherwise. -/
 theorem exists_effective_parameter_space (lam : ℂ) (hlam0 : lam ≠ 0)
     (P : Submodule ℚ ℂ) [FiniteDimensional ℚ P] (n : ℕ)
-    (hdim : n + 1 ≤ finrank ℚ (P ⊔ (ℚ ∙ lam))) :
+    (hdim : n + 1 ≤ finrank ℚ ↥(P ⊔ (ℚ ∙ lam) : Submodule ℚ ℂ)) :
     ∃ S : Submodule ℚ ℂ, S ≤ P ∧ lam ∉ S ∧ n ≤ finrank ℚ S := by
   classical
   let A : Submodule ℚ ℂ := ℚ ∙ lam
   have hA : finrank ℚ A = 1 := finrank_span_singleton hlam0
-  change n + 1 ≤ finrank ℚ (P ⊔ A) at hdim
+  change n + 1 ≤ finrank ℚ ↥(P ⊔ A : Submodule ℚ ℂ) at hdim
   by_cases hm : lam ∈ P
   · have hle : A ≤ P := (Submodule.span_singleton_le_iff_mem lam P).mpr hm
     rw [sup_of_le_left hle] at hdim
@@ -1242,7 +1242,7 @@ theorem exists_effective_parameter_space (lam : ℂ) (hlam0 : lam ≠ 0)
 directions independent of the bridge. -/
 theorem exists_exact_effective_parameter_space (lam : ℂ) (hlam0 : lam ≠ 0)
     (P : Submodule ℚ ℂ) [FiniteDimensional ℚ P] (n : ℕ)
-    (hdim : n + 1 ≤ finrank ℚ (P ⊔ (ℚ ∙ lam))) :
+    (hdim : n + 1 ≤ finrank ℚ ↥(P ⊔ (ℚ ∙ lam) : Submodule ℚ ℂ)) :
     ∃ S : Submodule ℚ ℂ, S ≤ P ∧ lam ∉ S ∧ finrank ℚ S = n := by
   obtain ⟨Q, hQP, hnot, hQ⟩ := exists_effective_parameter_space lam hlam0 P n hdim
   letI : FiniteDimensional ℚ Q := FiniteDimensional.of_injective
@@ -1275,7 +1275,7 @@ theorem exists_quadratic_candidate_finset (hSix : SixExponentials)
     (P W : Submodule ℚ ℂ) [FiniteDimensional ℚ P] [FiniteDimensional ℚ W]
     (hP : P ≤ logAlgSubmodule) (hW : W ≤ logAlgSubmodule)
     (hWnot : lam ∉ W) (hd : 1 ≤ finrank ℚ W)
-    (hdim : finrank ℚ W + 2 ≤ finrank ℚ (P ⊔ (ℚ ∙ lam))) :
+    (hdim : finrank ℚ W + 2 ≤ finrank ℚ ↥(P ⊔ (ℚ ∙ lam) : Submodule ℚ ℂ)) :
     ∃ C : Finset ℂ, C.card = (finrank ℚ W) ^ 2 + 1 ∧
       (∀ u ∈ C, u ∈ P) ∧
       (∀ u ∈ C, ∀ v ∈ C, u ≠ v → ∀ q : ℚ, u - v ≠ q • lam) ∧
@@ -1287,7 +1287,7 @@ theorem exists_quadratic_candidate_finset (hSix : SixExponentials)
   letI : FiniteDimensional ℚ S := FiniteDimensional.of_finrank_eq_succ hS
   let b : Basis (Fin (d + 1)) ℚ S := (Module.finBasis ℚ S).reindex (finCongr hS)
   let a : (Fin (d + 1) ⊕ (Fin d × Fin (d - 1))) → ℂ :=
-    fun i => (quadraticCandidate d b i : ℂ)
+    fun i => ((quadraticCandidate (P := ↥S) d b i : ↥S) : ℂ)
   have ha : Function.Injective a := by
     intro i j hij
     apply quadraticCandidate_injective d b
