@@ -1057,41 +1057,53 @@ theorem quadraticCandidate_injective {P : Type*} [AddCommGroup P] [Module ℚ P]
       b.repr (quadraticCandidate d b (Sum.inr (j, q))) k =
         (if (0 : Fin (d + 1)) = k then 1 else 0) +
         ((q.val + 1 : ℕ) : ℚ) * (if j.succ = k then 1 else 0) := by
-    simp [quadraticCandidate, map_add, map_smul, Finsupp.add_apply,
+    simp only [quadraticCandidate, map_add, map_smul, Finsupp.add_apply,
       Finsupp.smul_apply, Basis.repr_self_apply, smul_eq_mul]
+  have hpositive (q : Fin (d - 1)) : (0 : ℚ) < ((q.val + 1 : ℕ) : ℚ) := by
+    positivity
   have hmixed (i : Fin (d + 1)) (j : Fin d) (q : Fin (d - 1)) :
       quadraticCandidate d b (Sum.inl i) ≠ quadraticCandidate d b (Sum.inr (j, q)) := by
     intro h
     have h0 := congrArg (fun x : P => b.repr x 0) h
-    change b.repr (b i) 0 = _ at h0
-    rw [Basis.repr_self_apply, hcoord] at h0
-    simp [Fin.succ_ne_zero] at h0
+    change b.repr (b i) 0 = b.repr (quadraticCandidate d b (Sum.inr (j, q))) 0 at h0
+    rw [Basis.repr_self_apply, hcoord j q 0] at h0
     have hi : i = 0 := by
       by_contra hn
-      simp [hn] at h0
+      have hz : (0 : ℚ) = 1 := by
+        simpa only [hn, if_false, if_pos rfl, Fin.succ_ne_zero, mul_zero, add_zero] using h0
+      exact zero_ne_one hz
     subst i
     have hj := congrArg (fun x : P => b.repr x j.succ) h
-    change b.repr (b 0) j.succ = _ at hj
-    rw [Basis.repr_self_apply, hcoord] at hj
+    change b.repr (b 0) j.succ =
+      b.repr (quadraticCandidate d b (Sum.inr (j, q))) j.succ at hj
+    rw [Basis.repr_self_apply, hcoord j q j.succ] at hj
     have hj0 : (0 : Fin (d + 1)) ≠ j.succ := (Fin.succ_ne_zero j).symm
-    simp [hj0] at hj
+    have hz : (0 : ℚ) = ((q.val + 1 : ℕ) : ℚ) := by
+      simpa only [hj0, if_false, if_pos rfl, zero_add, mul_one] using hj
+    exact (ne_of_gt (hpositive q)) hz.symm
   intro x y h
   rcases x with i | ⟨j, q⟩ <;> rcases y with k | ⟨l, r⟩
   · exact congrArg Sum.inl (b.injective h)
   · exact False.elim (hmixed i l r h)
   · exact False.elim (hmixed k j q h.symm)
   · have hh := congrArg (fun x : P => b.repr x j.succ) h
-    rw [hcoord, hcoord] at hh
+    change b.repr (quadraticCandidate d b (Sum.inr (j, q))) j.succ =
+      b.repr (quadraticCandidate d b (Sum.inr (l, r))) j.succ at hh
+    rw [hcoord j q j.succ, hcoord l r j.succ] at hh
     have hj0 : (0 : Fin (d + 1)) ≠ j.succ := (Fin.succ_ne_zero j).symm
     have hlj : l = j := by
       by_contra hn
       have hs : l.succ ≠ j.succ := fun he => hn (Fin.succ_injective d he)
-      simp [hj0, hs] at hh
+      have hz : ((q.val + 1 : ℕ) : ℚ) = 0 := by
+        simpa only [hj0, hs, if_false, if_pos rfl, zero_add, mul_one, mul_zero] using hh
+      exact (ne_of_gt (hpositive q)) hz
     subst l
-    simp [hj0] at hh
+    have he : ((q.val + 1 : ℕ) : ℚ) = ((r.val + 1 : ℕ) : ℚ) := by
+      simpa only [hj0, if_false, if_pos rfl, zero_add, mul_one] using hh
+    have hv : q.val + 1 = r.val + 1 := by exact_mod_cast he
     have hqr : q = r := by
       apply Fin.ext
-      exact_mod_cast hh
+      omega
     subst r
     rfl
 
