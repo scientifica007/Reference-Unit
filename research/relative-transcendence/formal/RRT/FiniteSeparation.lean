@@ -9,12 +9,12 @@ open Module
 section LinearCore
 
 variable {P W B : Type*}
-  [AddCommGroup P] [Module ℚ P] [FiniteDimensional ℚ P]
+  [AddCommGroup P] [Module ℚ P]
   [AddCommGroup W] [Module ℚ W] [FiniteDimensional ℚ W]
   [AddCommGroup B] [Module ℚ B]
 
 /-- Rank-nullity supplies the row bound from the effective parameter bound. -/
-theorem row_bound_of_kernel_bound
+theorem row_bound_of_kernel_bound [FiniteDimensional ℚ P]
     (T : P →ₗ[ℚ] W →ₗ[ℚ] B) (k : ℕ)
     (hdim : finrank ℚ W + k ≤ finrank ℚ P)
     (hker : ∀ w : W, w ≠ 0 → finrank ℚ (LinearMap.ker (T.flip w)) ≤ k) :
@@ -55,7 +55,7 @@ theorem injective_of_compression
   omega
 
 /-- RRT-08/11 dimension step, conditional on the compression hypothesis. -/
-theorem injective_of_effective_bound_and_compression
+theorem injective_of_effective_bound_and_compression [FiniteDimensional ℚ P]
     (T : P →ₗ[ℚ] W →ₗ[ℚ] B) (u : P) (k : ℕ)
     (hdim : finrank ℚ W + k ≤ finrank ℚ P)
     (hker : ∀ w : W, w ≠ 0 → finrank ℚ (LinearMap.ker (T.flip w)) ≤ k)
@@ -102,7 +102,7 @@ theorem nonzero_on_candidate_line (d : ℕ) (hd : 1 ≤ d)
 theorem candidate_count (d : ℕ) (hd : 1 ≤ d) :
     (d + 1) + d * (d - 1) = d ^ 2 + 1 := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : d ≠ 0)
-  simp only [Nat.succ_sub_one]
+  simp only [Nat.succ_sub_one, Nat.succ_eq_add_one]
   ring
 
 end PolynomialCore
@@ -154,8 +154,13 @@ theorem two_candidates_one_direction (hSix : SixExponentials)
     have hnuEq : (w / lam) * nu = (nu / lam) * w := by
       simp only [div_eq_mul_inv]
       ring
-    exact no_three_compatible hSix (w / lam) lam mu nu hs hi hlam hmu hnu ha
-      (hmuEq ▸ hm) (hnuEq ▸ hn)
+    have hsmu : (w / lam) * mu ∈ LogAlg := by
+      rw [hmuEq]
+      exact hm
+    have hsnu : (w / lam) * nu ∈ LogAlg := by
+      rw [hnuEq]
+      exact hn
+    exact no_three_compatible hSix (w / lam) lam mu nu hs hi hlam hmu hnu ha hsmu hsnu
   · exact Or.inl hm
 
 end RRT
