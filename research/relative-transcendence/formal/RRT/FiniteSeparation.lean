@@ -1623,10 +1623,11 @@ theorem rational_valuation_zpow (p : ℕ) [Fact p.Prime]
     padicValRat p (x ^ z) = z * padicValRat p x := by
   cases z with
   | ofNat n =>
+    change padicValRat p (x ^ (n : ℤ)) = (n : ℤ) * padicValRat p x
     rw [zpow_natCast, padicValRat.pow hx]
   | negSucc n =>
     rw [zpow_negSucc, padicValRat.inv, padicValRat.pow hx]
-    push_cast
+    simp only [Int.negSucc_eq, Int.natCast_succ]
     ring
 
 /-- A finite nonzero rational product has additive valuation. -/
@@ -1694,11 +1695,17 @@ theorem rational_log_relation_valuation {ι : Type*} [Fintype ι]
     change (((E i : ℤ) * (c i).num : ℤ) : ℚ) = (D : ℚ) * c i
     have hc : c i = ((c i).num : ℚ) / ((c i).den : ℚ) := by
       simpa only [Rat.cast_id] using (Rat.cast_def (K := ℚ) (c i))
+    have hd : ((c i).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (c i).den_nz
+    have hcancel : ((c i).den : ℚ) * c i = ((c i).num : ℚ) := by
+      calc
+        ((c i).den : ℚ) * c i =
+            ((c i).den : ℚ) * (((c i).num : ℚ) / ((c i).den : ℚ)) :=
+          congrArg (fun v : ℚ => ((c i).den : ℚ) * v) hc
+        _ = ((c i).num : ℚ) := by
+          rw [mul_comm, div_mul_cancel₀ _ hd]
     rw [← hD i]
     push_cast
-    conv_rhs => rw [hc]
-    have hd : ((c i).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (c i).den_nz
-    field_simp [hd]
+    rw [mul_assoc, hcancel]
   have hzR (i : ι) : (z i : ℝ) = (D : ℝ) * (c i : ℝ) := by
     exact_mod_cast hz i
   have hrel : ∑ i, (z i : ℝ) * Real.log (x i : ℝ) = 0 := by
@@ -1722,6 +1729,7 @@ theorem distinct_prime_logs_independent {ι : Type*} [Fintype ι]
   letI : Fact (p i).Prime := ⟨hp i⟩
   let x : ι → ℚ := fun j => p j
   have hx (j : ι) : 0 < x j := by
+    change (0 : ℚ) < (p j : ℚ)
     exact_mod_cast (hp j).pos
   have hlog : ∑ j, (c j : ℝ) * Real.log (x j : ℝ) = 0 := by
     simpa [x] using hR
