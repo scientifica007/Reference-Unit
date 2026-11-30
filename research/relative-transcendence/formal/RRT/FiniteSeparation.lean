@@ -1079,7 +1079,7 @@ theorem quadraticCandidate_injective {P : Type*} [AddCommGroup P] [Module ℚ P]
     rw [Basis.repr_self_apply, hcoord j q j.succ] at hj
     have hj0 : (0 : Fin (d + 1)) ≠ j.succ := (Fin.succ_ne_zero j).symm
     have hz : (0 : ℚ) = ((q.val + 1 : ℕ) : ℚ) := by
-      simpa only [hj0, if_false, if_pos rfl, zero_add, mul_one] using hj
+      simpa only [hj0, if_false, if_pos rfl, if_true, zero_add, mul_one] using hj
     exact (ne_of_gt (hpositive q)) hz.symm
   intro x y h
   rcases x with i | ⟨j, q⟩ <;> rcases y with k | ⟨l, r⟩
@@ -1092,14 +1092,15 @@ theorem quadraticCandidate_injective {P : Type*} [AddCommGroup P] [Module ℚ P]
     rw [hcoord j q j.succ, hcoord l r j.succ] at hh
     have hj0 : (0 : Fin (d + 1)) ≠ j.succ := (Fin.succ_ne_zero j).symm
     have hlj : l = j := by
-      by_contra hn
-      have hs : l.succ ≠ j.succ := fun he => hn (Fin.succ_injective d he)
-      have hz : ((q.val + 1 : ℕ) : ℚ) = 0 := by
-        simpa only [hj0, hs, if_false, if_pos rfl, zero_add, mul_one, mul_zero] using hh
-      exact (ne_of_gt (hpositive q)) hz
+      by_cases heq : l = j
+      · exact heq
+      · have hs : l.succ ≠ j.succ := fun he => heq (Fin.succ_injective d he)
+        have hz : ((q.val + 1 : ℕ) : ℚ) = 0 := by
+          simpa only [hj0, hs, if_false, if_pos rfl, if_true, zero_add, mul_one, mul_zero] using hh
+        exact False.elim ((ne_of_gt (hpositive q)) hz)
     subst l
     have he : ((q.val + 1 : ℕ) : ℚ) = ((r.val + 1 : ℕ) : ℚ) := by
-      simpa only [hj0, if_false, if_pos rfl, zero_add, mul_one] using hh
+      simpa only [hj0, if_false, if_pos rfl, if_true, zero_add, mul_one] using hh
     have hv : q.val + 1 = r.val + 1 := by exact_mod_cast he
     have hqr : q = r := by
       apply Fin.ext
