@@ -10,7 +10,7 @@ section LinearCore
 
 variable {P W B : Type*}
   [AddCommGroup P] [Module ℚ P]
-  [AddCommGroup W] [Module ℚ W] [FiniteDimensional ℚ W]
+  [AddCommGroup W] [Module ℚ W]
   [AddCommGroup B] [Module ℚ B]
 
 /-- Rank-nullity supplies the row bound from the effective parameter bound. -/
@@ -23,6 +23,8 @@ theorem row_bound_of_kernel_bound [FiniteDimensional ℚ P]
   have hnull := LinearMap.finrank_range_add_finrank_ker (T.flip w)
   have hk := hker w hw
   omega
+
+variable [FiniteDimensional ℚ W]
 
 /-- The rank argument after the kernel-to-image compression lemma.
 The compression hypothesis is explicit; its derivation from maximal rank is a separate target. -/
@@ -78,6 +80,7 @@ theorem nonzero_on_candidate_line (d : ℕ) (hd : 1 ≤ d)
   by_contra h
   let e : ℕ ↪ ℚ := ⟨fun n => (n : ℚ), by
     intro a b hab
+    change (a : ℚ) = (b : ℚ) at hab
     exact_mod_cast hab⟩
   let S := (Finset.range d).map e
   have hs : S ⊆ p.roots.toFinset := by
@@ -88,8 +91,9 @@ theorem nonzero_on_candidate_line (d : ℕ) (hd : 1 ≤ d)
     have hnz : p.eval (n : ℚ) = 0 := by
       by_cases hn0 : n = 0
       · simpa [hn0] using hzero
-      · by_contra hne
-        exact h ⟨n, by omega, by omega, hne⟩
+      · by_cases he : p.eval (n : ℚ) = 0
+        · exact he
+        · exact False.elim (h ⟨n, by omega, by omega, he⟩)
     apply Multiset.mem_toFinset.mpr
     apply (Polynomial.mem_roots hp).mpr
     exact hnz
