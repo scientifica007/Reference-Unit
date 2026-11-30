@@ -105,6 +105,10 @@ jobs:
               "RRT.integer_log_relation_norm_valuation",
               "RRT.rational_log_relation_norm_valuation",
               "RRT.prime_scalar_norm_valuation",
+              "RRT.valuation_zero_above_rational_support",
+              "RRT.exists_distinct_primes_above",
+              "RRT.norm_avoiding_prime_logs_bridge_independent",
+              "RRT.norm_avoiding_prime_logs_bridge_exclusion",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()

@@ -1885,6 +1885,138 @@ theorem prime_scalar_norm_valuation {K : Type*} [Field K] [Algebra ℚ K]
 
 end NumberFieldNormRelations
 
+section BridgeExclusion
+
+/-- A rational number has zero valuation at every prime larger than
+both the absolute numerator and the denominator. -/
+theorem valuation_zero_above_rational_support (x : ℚ) (hx : x ≠ 0)
+    (p : ℕ) (hn : x.num.natAbs < p) (hd : x.den < p) :
+    padicValRat p x = 0 := by
+  have hnum : x.num.natAbs ≠ 0 := by
+    simp [Rat.num_ne_zero.mpr hx]
+  have hnd : ¬ p ∣ x.num.natAbs := fun h => (not_le_of_gt hn) (Nat.le_of_dvd (Nat.pos_of_ne_zero hnum) h)
+  have hdd : ¬ p ∣ x.den := fun h => (not_le_of_gt hd) (Nat.le_of_dvd x.den_pos h)
+  change (padicValNat p x.num.natAbs : ℤ) - (padicValNat p x.den : ℤ) = 0
+  rw [padicValNat.eq_zero_of_not_dvd hnd, padicValNat.eq_zero_of_not_dvd hdd]
+  simp
+
+/-- There are arbitrarily many distinct primes above any given bound. -/
+theorem exists_distinct_primes_above (n B : ℕ) :
+    ∃ p : Fin n → ℕ, Function.Injective p ∧ ∀ i, (p i).Prime ∧ B < p i := by
+  induction n generalizing B with
+  | zero =>
+    exact ⟨Fin.elim0, fun i => Fin.elim0 i, fun i => Fin.elim0 i⟩
+  | succ n ih =>
+    obtain ⟨q, hqB, hq⟩ := Nat.exists_infinite_primes (B + 1)
+    obtain ⟨p, hpinj, hp⟩ := ih q
+    refine ⟨Fin.cons q p, ?_, ?_⟩
+    · intro i
+      refine Fin.cases ?_ (fun i => ?_) i
+      · intro j
+        refine Fin.cases ?_ (fun j => ?_) j
+        · intro _
+          rfl
+        · intro h
+          have he : q = p j := by simpa only [Fin.cons_zero, Fin.cons_succ] using h
+          have hlt := (hp j).2
+          omega
+      · intro j
+        refine Fin.cases ?_ (fun j => ?_) j
+        · intro h
+          have he : p i = q := by simpa only [Fin.cons_zero, Fin.cons_succ] using h
+          have hlt := (hp i).2
+          omega
+        · intro h
+          have he : p i = p j := by simpa only [Fin.cons_succ] using h
+          exact congrArg Fin.succ (hpinj he)
+    · intro i
+      refine Fin.cases ?_ (fun i => ?_) i
+      · simpa only [Fin.cons_zero] using And.intro hq (show B < q by omega)
+      · simpa only [Fin.cons_succ] using And.intro (hp i).1 (show B < p i by have := (hp i).2; omega)
+
+/-- A positive nonunit bridge is independent from prime logarithms
+whose valuations on its field norm vanish. -/
+theorem norm_avoiding_prime_logs_bridge_independent {K : Type*}
+    [Field K] [Algebra ℚ K] [FiniteDimensional ℚ K]
+    (e : K →+* ℝ) (a : K) (ha : 0 < e a) (ha1 : e a ≠ 1)
+    (n : ℕ) (p : Fin n → ℕ) (hp : ∀ i, (p i).Prime)
+    (hinj : Function.Injective p)
+    (havoid : ∀ i, padicValRat (p i) (Algebra.norm ℚ a) = 0) :
+    LinearIndependent ℚ
+      (Fin.cons (Real.log (e a) : ℂ) (fun i => (Real.log (p i : ℝ) : ℂ))) := by
+  classical
+  let x : Fin (n + 1) → K := Fin.cons a (fun i => algebraMap ℚ K (p i : ℚ))
+  have hcast (i : Fin n) : e (x i.succ) = (p i : ℝ) := by
+    change e (algebraMap ℚ K (p i : ℚ)) = (p i : ℝ)
+    simp
+  have hx0 : x 0 = a := by simp [x]
+  have hx (i : Fin (n + 1)) : 0 < e (x i) := by
+    refine Fin.cases ?_ (fun j => ?_) i
+    · rw [hx0]
+      exact ha
+    · rw [hcast]
+      exact_mod_cast (hp j).pos
+  have hlog (i : Fin (n + 1)) :
+      (Real.log (e (x i)) : ℂ) =
+        Fin.cons (Real.log (e a) : ℂ) (fun j => (Real.log (p j : ℝ) : ℂ)) i := by
+    refine Fin.cases ?_ (fun j => ?_) i
+    · rw [hx0, Fin.cons_zero]
+    · rw [hcast, Fin.cons_succ]
+  rw [Fintype.linearIndependent_iff]
+  intro c hc i
+  have hC : ∑ j, (c j : ℂ) * (Real.log (e (x j)) : ℂ) = 0 := by
+    simp only [hlog]
+    exact hc
+  have hR : ∑ j, (c j : ℝ) * Real.log (e (x j)) = 0 := by
+    exact_mod_cast hC
+  have htail (j : Fin n) : c j.succ = 0 := by
+    letI : Fact (p j).Prime := ⟨hp j⟩
+    have hv := rational_log_relation_norm_valuation (p j) e x hx c hR
+    rw [Fin.sum_univ_succ, hx0, havoid j] at hv
+    simp only [Int.cast_zero, mul_zero, zero_add] at hv
+    have hdiag (k : Fin n) :
+        padicValRat (p j) (Algebra.norm ℚ (x k.succ)) =
+          if j = k then (finrank ℚ K : ℤ) else 0 := by
+      change padicValRat (p j) (Algebra.norm ℚ
+        (algebraMap ℚ K (p k : ℚ))) = _
+      rw [prime_scalar_norm_valuation (p j) (p k) (hp k)]
+      by_cases he : j = k
+      · subst k
+        simp
+      · have hne : p j ≠ p k := fun h => he (hinj h)
+        simp [he, hne]
+    rw [Finset.sum_eq_single j] at hv
+    · rw [hdiag j, if_pos rfl, Int.cast_natCast] at hv
+      have hdegree : (finrank ℚ K : ℚ) ≠ 0 :=
+        Nat.cast_ne_zero.mpr (ne_of_gt (Module.finrank_pos (R := ℚ) (M := K)))
+      exact (mul_eq_zero.mp hv).resolve_right hdegree
+    · intro k _ hk
+      rw [hdiag k, if_neg (Ne.symm hk)]
+      simp
+    · intro hj
+      exact False.elim (hj (Finset.mem_univ j))
+  have hhead : c 0 = 0 := by
+    rw [Fin.sum_univ_succ, hx0] at hR
+    simp only [htail, Rat.cast_zero, zero_mul, Finset.sum_const_zero, add_zero] at hR
+    have hne := Real.log_ne_zero_of_pos_of_ne_one ha ha1
+    have hc0 : (c 0 : ℝ) = 0 := (mul_eq_zero.mp hR).resolve_right hne
+    exact_mod_cast hc0
+  exact Fin.cases hhead htail i
+
+/-- Norm avoidance supplies the bridge-exclusion premise of D8. -/
+theorem norm_avoiding_prime_logs_bridge_exclusion {K : Type*}
+    [Field K] [Algebra ℚ K] [FiniteDimensional ℚ K]
+    (e : K →+* ℝ) (a : K) (ha : 0 < e a) (ha1 : e a ≠ 1)
+    (n : ℕ) (p : Fin n → ℕ) (hp : ∀ i, (p i).Prime)
+    (hinj : Function.Injective p)
+    (havoid : ∀ i, padicValRat (p i) (Algebra.norm ℚ a) = 0) :
+    (Real.log (e a) : ℂ) ∉
+      Submodule.span ℚ (Set.range (fun i => (Real.log (p i : ℝ) : ℂ))) :=
+  (linearIndependent_fin_cons.mp
+    (norm_avoiding_prime_logs_bridge_independent e a ha ha1 n p hp hinj havoid)).2
+
+end BridgeExclusion
+
 end RRT
 
 #print axioms RRT.row_bound_of_kernel_bound
@@ -1952,3 +2084,7 @@ end RRT
 #print axioms RRT.integer_log_relation_norm_valuation
 #print axioms RRT.rational_log_relation_norm_valuation
 #print axioms RRT.prime_scalar_norm_valuation
+#print axioms RRT.valuation_zero_above_rational_support
+#print axioms RRT.exists_distinct_primes_above
+#print axioms RRT.norm_avoiding_prime_logs_bridge_independent
+#print axioms RRT.norm_avoiding_prime_logs_bridge_exclusion
