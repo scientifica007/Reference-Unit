@@ -214,7 +214,7 @@ theorem pencil_nonsingular_specialization {n : Type*}
     ext i j
     change Polynomial.eval q (Polynomial.C (A i j) +
       Polynomial.X * Polynomial.C (B i j)) = _
-    simp [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+    simp [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, mul_comm]
   have hp : p ≠ 0 := by
     intro hz
     have hh := he 0
