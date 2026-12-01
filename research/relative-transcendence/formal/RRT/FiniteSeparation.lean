@@ -1956,17 +1956,21 @@ theorem norm_avoiding_prime_logs_bridge_independent {K : Type*}
       exact ha
     · rw [hcast]
       exact_mod_cast (hp j).pos
+  let v : Fin (n + 1) → ℂ :=
+    Fin.cons (Real.log (e a) : ℂ) (fun j => (Real.log (p j : ℝ) : ℂ))
   have hlog (i : Fin (n + 1)) :
-      (Real.log (e (x i)) : ℂ) =
-        Fin.cons (Real.log (e a) : ℂ) (fun j => (Real.log (p j : ℝ) : ℂ)) i := by
+      (Real.log (e (x i)) : ℂ) = v i := by
     refine Fin.cases ?_ (fun j => ?_) i
-    · rw [hx0, Fin.cons_zero]
-    · rw [hcast, Fin.cons_succ]
+    · rw [hx0]
+      simp [v]
+    · rw [hcast]
+      simp [v]
+  change LinearIndependent ℚ v
   rw [Fintype.linearIndependent_iff]
   intro c hc i
+  change ∑ j, (c j : ℂ) * v j = 0 at hc
   have hC : ∑ j, (c j : ℂ) * (Real.log (e (x j)) : ℂ) = 0 := by
-    simp only [hlog]
-    exact hc
+    simpa only [hlog] using hc
   have hR : ∑ j, (c j : ℝ) * Real.log (e (x j)) = 0 := by
     exact_mod_cast hC
   have htail (j : Fin n) : c j.succ = 0 := by
