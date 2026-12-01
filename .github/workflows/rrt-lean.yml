@@ -109,6 +109,9 @@ jobs:
               "RRT.exists_distinct_primes_above",
               "RRT.norm_avoiding_prime_logs_bridge_independent",
               "RRT.norm_avoiding_prime_logs_bridge_exclusion",
+              "RRT.exists_norm_avoiding_prime_family",
+              "RRT.exists_prime_log_family_real_algebraic",
+              "RRT.exists_explicit_algebraic_base_separator",
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           seen = set()
