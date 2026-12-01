@@ -1,0 +1,73 @@
+name: RRT kernel dependency audit
+on:
+  push:
+    branches:
+      - 'research/relative-transcendence'
+    paths:
+      - 'research/relative-transcendence/formal/**'
+      - '.github/workflows/rrt-dependency-audit.yml'
+      - '.github/workflows/rrt-lean.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    if: github.ref == 'refs/heads/research/relative-transcendence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          lake-package-directory: research/relative-transcendence/formal
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - name: Build the pinned Lean package
+        working-directory: research/relative-transcendence/formal
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake build
+      - name: Extract kernel-expression dependency graph
+        working-directory: research/relative-transcendence/formal
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true scripts/DependencyAudit.lean
+      - name: Preserve extracted graph
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rrt-kernel-dependency-graph-${{ github.sha }}
+          path: research/relative-transcendence/formal/.lake/rrt-dependency-graph.jsonl
+          if-no-files-found: error
+          include-hidden-files: true
+  validate:
+    needs: extract
+    if: always() && needs.extract.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rrt-kernel-dependency-graph-${{ github.sha }}
+          path: research/relative-transcendence/formal/.lake
+      - name: Validate exact audited proof dependency closure
+        working-directory: research/relative-transcendence/formal
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check-dependency-audit.py
+      - name: Preserve validation summary and unresolved-reference diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rrt-kernel-dependency-validation-${{ github.sha }}
+          path: |
+            research/relative-transcendence/formal/.lake/rrt-dependency-summary.json
+            research/relative-transcendence/formal/.lake/rrt-dependency-diagnostic.json
+          if-no-files-found: warn
+          include-hidden-files: true
